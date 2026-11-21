@@ -3,6 +3,7 @@
 
 mod detect;
 mod discord;
+mod gamemode;
 mod ducking;
 mod hotkeys;
 mod media;
@@ -33,6 +34,12 @@ struct TrayState {
 }
 
 // ---------- comandos chamados pelo front ----------
+
+/// Tem jogo em tela cheia agora? (janelas que abrem depois perguntam aqui)
+#[tauri::command]
+fn game_mode() -> bool {
+    gamemode::active()
+}
 
 #[tauri::command]
 fn get_media() -> media::MediaState {
@@ -572,6 +579,7 @@ fn main() {
                 ytembed::install(&w);
             }
             media::start_watcher(app.handle().clone());
+            gamemode::start(app.handle().clone());
             discord::start();
             {
                 let h = app.handle().clone();
@@ -584,6 +592,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             get_media,
+            game_mode,
             media_internal,
             media_control,
             http_get,

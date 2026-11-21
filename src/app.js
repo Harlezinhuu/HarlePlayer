@@ -92,6 +92,7 @@ const DEFAULTS = {
   visualizer: true, // fundo/relógio/capa reagem ao grave
   wallpaperVisualizer: true, // ...e no wallpaper também
   particles: true, // partículas no fundo
+  gamePause: true, // jogo em tela cheia: para o visual (a música continua)
   dropFx: true, // efeitos no drop
   remote: false, // controle pelo celular (servidor na rede local)
   hotkeys: true, // atalhos globais Ctrl+Alt+…
@@ -525,6 +526,7 @@ async function migrateOldBackground() {
 
 // ---------- "Aurora": wallpaper animado embutido (canvas) ----------
 let auroraRaf = 0;
+let auroraWake = null; // aurora parada no modo jogo: chama pra voltar
 let accentHue = 0.6;
 let paused = false;
 const auroraCanvas = $("#bgCanvas");
@@ -549,8 +551,9 @@ function startAurora() {
   }));
   let last = 0;
   const draw = (t) => {
+    if (paused) return void (auroraWake = () => (auroraRaf = requestAnimationFrame(draw)));
     auroraRaf = requestAnimationFrame(draw);
-    if (paused || t - last < (beat > 0.02 ? 33 : 40)) return; // ~25–30 fps: leve pra GPU
+    if (t - last < (beat > 0.02 ? 33 : 40)) return; // ~25–30 fps: leve pra GPU
     last = t;
     const w = auroraCanvas.width, h = auroraCanvas.height, s = t / 1000;
     ctx.globalCompositeOperation = "source-over";
@@ -572,6 +575,7 @@ function startAurora() {
   auroraRaf = requestAnimationFrame(draw);
 }
 function stopAurora() {
+  auroraWake = null;
   cancelAnimationFrame(auroraRaf);
   auroraRaf = 0;
   auroraCanvas.hidden = true;
@@ -1306,9 +1310,46 @@ function dropNow(o = fxOrigin()) {
   card?.classList.add("drop-pop");
 }
 function applyFx() {
-  if (vizOn() && settings.particles) fx.start();
+  if (vizOn() && settings.particles && !paused) fx.start();
   else fx.stop();
 }
+
+// ===================================================================
+// Modo jogo: jogo em tela cheia na frente → para todo o visual (animações,
+// partículas, vídeo de fundo, brilho, disco, visualizador). A música continua.
+// ===================================================================
+let gameNow = false;
+function setPaused(on) {
+  if (paused === on) return;
+  paused = on;
+  document.body.classList.toggle("paused", on);
+  const vid = $("#bgVideo");
+  if (vid && !vid.hidden) on ? vid.pause() : vid.play().catch(() => {});
+  if (on) document.documentElement.style.setProperty("--beat", "0");
+  else {
+    if (frameSleeping) {
+      frameSleeping = false;
+      requestAnimationFrame(frame);
+    }
+    const wake = auroraWake;
+    auroraWake = null;
+    wake?.();
+  }
+  applyFx();
+  syncVisualizer();
+}
+function applyGameMode() {
+  setPaused(gameNow && settings.gamePause !== false);
+}
+app.applyGameMode = applyGameMode;
+api.listen("game-mode", (on) => {
+  gameNow = !!on;
+  applyGameMode();
+});
+api.invoke("game_mode").then((on) => {
+  gameNow = !!on;
+  applyGameMode();
+}).catch(() => {});
 
 api.listen("audio-level", (lv) => {
   // grave pesa mais; o volume geral ajuda em música sem grave
@@ -1326,7 +1367,10 @@ if (api.demo) {
 }
 
 let lastFrame = 0;
+let frameSleeping = false;
 function frame(t) {
+  // modo jogo: o laço dorme de vez (nem acorda a cada quadro do monitor)
+  if (paused) return void (frameSleeping = true);
   requestAnimationFrame(frame);
   if (t - lastFrame < 31) return; // ~30 fps chega pra barra, letra e pulso
   lastFrame = t;
@@ -1676,7 +1720,8 @@ function syncVisualizer() {
   if (IS_WALLPAPER) return;
   const miniOpen = $("#btnMini")?.classList.contains("on");
   const wallpaper = settings.wallpaperMode && settings.wallpaperVisualizer !== false;
-  const need = !!(settings.visualizer && (mainVisible || miniOpen || wallpaper));
+  // com jogo em tela cheia ninguém está vendo: o analisador de áudio também para
+  const need = !!(settings.visualizer && !paused && (mainVisible || miniOpen || wallpaper));
   if (need === vizOnNow) return;
   vizOnNow = need;
   api.invoke("set_visualizer", { on: need }).catch(() => {});

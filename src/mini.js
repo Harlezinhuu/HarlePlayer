@@ -31,9 +31,11 @@ function apply(n) {
 // O mini fica por cima do jogo: ~30 atualizações por segundo e só mexe no que mudou
 // (antes rodava na taxa do monitor, 144x/s, e reescrevia tudo todo quadro).
 let lastT = 0, lastTime = "", lastBeat = -1;
+// jogo em tela cheia: só o tempo, 1x por segundo (o mini fica por cima do jogo)
+let gaming = false;
 function frame(t) {
   requestAnimationFrame(frame);
-  if (t - lastT < 31) return;
+  if (t - lastT < (gaming ? 1000 : 31)) return;
   lastT = t;
   const pos = now.playing ? now.positionMs + (Date.now() - now.at) : now.positionMs;
   const p = now.durationMs > 0 ? Math.min(1, pos / now.durationMs) : 0;
@@ -58,6 +60,10 @@ $("#close").onclick = () => T?.core.invoke("set_mini", { open: false });
 
 if (T) {
   T.event.listen("hp-now", (e) => apply(e.payload));
+  T.event.listen("game-mode", (e) => {
+    gaming = !!e.payload;
+    if (gaming) beatTarget = 0;
+  });
   T.event.listen("audio-level", (e) => (beatTarget = Math.min(1, (e.payload?.[0] || 0) * 1.1)));
   T.event.emit("hp-mini-ready", {});
 } else {

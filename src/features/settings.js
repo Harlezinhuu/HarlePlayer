@@ -34,6 +34,7 @@ export function initSettings(app) {
     $("#swWallViz").classList.toggle("on", settings.visualizer && settings.wallpaperVisualizer);
     $("#rowWallViz").classList.toggle("off", !settings.visualizer);
     $("#swParticles").classList.toggle("on", settings.particles);
+    $("#swGamePause").classList.toggle("on", settings.gamePause !== false);
     $("#swDropFx").classList.toggle("on", settings.dropFx);
     document.body.classList.toggle("no-visualizer", !app.vizOn());
     $("#swDiscordSpotify").classList.toggle("on", settings.discordSpotify);
@@ -305,6 +306,12 @@ export function initSettings(app) {
     saveSettings();
     renderSettings();
     applyFx();
+  });
+  $("#swGamePause").addEventListener("click", () => {
+    settings.gamePause = settings.gamePause === false;
+    saveSettings();
+    renderSettings();
+    app.applyGameMode?.();
   });
   $("#swDropFx").addEventListener("click", () => {
     settings.dropFx = !settings.dropFx;
