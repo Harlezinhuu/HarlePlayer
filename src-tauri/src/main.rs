@@ -42,6 +42,12 @@ fn game_mode() -> bool {
     gamemode::active()
 }
 
+/// Estado da tela pras janelas que abrem depois: (jogo, área de trabalho coberta, bateria).
+#[tauri::command]
+fn desktop_state() -> (bool, bool, bool) {
+    gamemode::state()
+}
+
 #[tauri::command]
 fn get_media() -> media::MediaState {
     media::current()
@@ -617,6 +623,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_media,
             game_mode,
+            desktop_state,
             visualizer_spectrum,
             launcher_toggle,
             media_internal,

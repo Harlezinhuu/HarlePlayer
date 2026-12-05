@@ -79,7 +79,8 @@ export function initHud(app, cosmos) {
     const s = Math.round(Math.max(box.width, 10) * dpr);
     if (s !== orbitSize) {
       orbitSize = s;
-      orbit.width = orbit.height = s;
+      orbit.width = orbit.height = s; // apaga o canvas: precisa redesenhar
+      orbitStill = false;
     }
   }
   addEventListener("resize", () => hud === "orbit" && sizeOrbit());
@@ -92,7 +93,9 @@ export function initHud(app, cosmos) {
     }
     return colors;
   }
+  let orbitStill = false; // já desenhou parado: não precisa redesenhar igual
   function drawOrbit(t, beat) {
+    if (beat === 0 && orbitStill) return;
     if (!orbitSize) sizeOrbit();
     const s = orbitSize, c = s / 2, ctx = octx;
     ctx.clearRect(0, 0, s, s);
@@ -111,7 +114,8 @@ export function initHud(app, cosmos) {
     for (let i = 0; i < BARS; i++) {
       // onda suave por barra + o grave empurrando tudo pra fora
       const wave = 0.5 + 0.5 * Math.sin(t / 420 + phase[i]) * Math.sin(t / 970 + phase[(i * 7) % BARS]);
-      const target = 0.08 + beat * (0.35 + 0.65 * wave) + 0.06 * wave;
+      // a onda só mexe com som; parado, as barras assentam e o canvas para
+      const target = 0.08 + beat * (0.35 + 0.65 * wave) + (beat > 0 ? 0.06 * wave : 0);
       heights[i] += (target - heights[i]) * (target > heights[i] ? 0.45 : 0.12);
       const ang = (i / BARS) * Math.PI * 2 + rot;
       const r0 = inner, r1 = inner + maxLen * heights[i];
@@ -120,6 +124,9 @@ export function initHud(app, cosmos) {
       ctx.lineTo(c + cs * r1, c + sn * r1);
     }
     ctx.stroke();
+    let moving = 0;
+    for (let i = 0; i < BARS; i++) moving = Math.max(moving, Math.abs(heights[i] - 0.08));
+    orbitStill = beat === 0 && moving < 0.002;
   }
 
   /** ~30x por segundo (vem do frame): progresso, letra do Estúdio e anel da Órbita. */

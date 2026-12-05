@@ -69,6 +69,7 @@ export function initLibrary(app) {
   // músicas só com nome que já foram achadas uma vez: da próxima toca na hora
   const RESOLVED_KEY = "hp.resolved";
   let resolvedCache = null;
+  let resolvedSaveT = 0;
   const resolvedMap = () => {
     if (!resolvedCache) {
       try { resolvedCache = new Map(JSON.parse(localStorage.getItem(RESOLVED_KEY) || "[]")); } catch { resolvedCache = new Map(); }
@@ -90,7 +91,12 @@ export function initLibrary(app) {
     m.delete(key);
     m.set(key, { url: found.url, cover: tt.cover, durationMs: found.durationMs });
     while (m.size > 3000) m.delete(m.keys().next().value);
-    try { localStorage.setItem(RESOLVED_KEY, JSON.stringify([...m])); } catch {}
+    // grava agrupado: uma playlist importada resolve dezenas seguidas, e cada
+    // gravação reescrevia a lista inteira (centenas de KB) no disco
+    clearTimeout(resolvedSaveT);
+    resolvedSaveT = setTimeout(() => {
+      try { localStorage.setItem(RESOLVED_KEY, JSON.stringify([...resolvedMap()])); } catch {}
+    }, 2000);
     return found;
   }
 

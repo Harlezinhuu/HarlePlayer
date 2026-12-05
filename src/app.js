@@ -94,6 +94,9 @@ const DEFAULTS = {
   wallpaperVisualizer: true, // ...e no wallpaper também
   particles: true, // partículas no fundo
   gamePause: true, // jogo em tela cheia: para o visual (a música continua)
+  coverPause: true, // wallpaper pausa quando uma janela cobre a área de trabalho
+  fpsCap: 30, // limite de quadros por segundo do visual (15 / 30 / 60)
+  batterySaver: true, // notebook na bateria: visual a 15 fps
   dropFx: true, // efeitos no drop
   remote: false, // controle pelo celular (servidor na rede local)
   hotkeys: true, // atalhos globais Ctrl+Alt+…
@@ -1051,7 +1054,16 @@ function upcomingQueue() {
   return tracks.slice(index + 1, index + 5);
 }
 
+/** Acorda o laço na hora (deu play, trocou de música) em vez de esperar o cochilo. */
+function wakeFrame() {
+  if (!frameNap || paused) return;
+  clearTimeout(frameNap);
+  frameNap = 0;
+  requestAnimationFrame(frame);
+}
+
 function renderMini() {
+  wakeFrame();
   const curKey = keyOf(media);
   const h = curKey ? history.find((x) => x.key === curKey) : null;
   const generic = !curKey && media.available && media.generic;
@@ -1381,6 +1393,7 @@ function updateBeat() {
   beat += (target - beat) * (target > beat ? 0.55 : 0.12); // sobe rápido, desce devagar
   if (beat < 0.004) beat = 0;
   fx.setLevel(settings.particles ? beat : 0);
+  fx.setCalm(!on); // música parada: partículas a 15 fps em vez de 40
   if (Math.abs(beat - beatShown) > 0.004) {
     beatShown = beat;
     // só nos 3 lugares que pulsam: na raiz, cada pulso recalculava o estilo da tela inteira
@@ -1423,6 +1436,7 @@ function dropNow(o = fxOrigin()) {
 function applyFx() {
   if (vizOn() && settings.particles && !paused) fx.start();
   else fx.stop();
+  fx.setMaxFps?.(batteryNow && settings.batterySaver !== false ? 15 : Math.min(40, +settings.fpsCap || 30));
 }
 
 // ===================================================================
@@ -1430,6 +1444,8 @@ function applyFx() {
 // partículas, vídeo de fundo, brilho, disco, visualizador). A música continua.
 // ===================================================================
 let gameNow = false;
+let coveredNow = false; // área de trabalho escondida atrás de uma janela maximizada
+let batteryNow = false;
 function setPaused(on) {
   if (paused === on) return;
   paused = on;
@@ -1450,15 +1466,32 @@ function setPaused(on) {
   syncVisualizer();
 }
 function applyGameMode() {
-  setPaused(gameNow && settings.gamePause !== false);
+  // como o Wallpaper Engine: o wallpaper só desenha quando a área de trabalho aparece
+  const covered = IS_WALLPAPER && coveredNow && settings.coverPause !== false;
+  setPaused((gameNow && settings.gamePause !== false) || covered);
+  if (!IS_WALLPAPER) syncVisualizer();
+}
+/** Intervalo entre quadros (ms) pelo limite escolhido; na bateria, no máximo 15 fps. */
+function frameInterval() {
+  const cap = batteryNow && settings.batterySaver !== false ? 15 : [15, 30, 60].includes(+settings.fpsCap) ? +settings.fpsCap : 30;
+  return 1000 / cap - 2;
 }
 app.applyGameMode = applyGameMode;
 api.listen("game-mode", (on) => {
   gameNow = !!on;
   applyGameMode();
 });
-api.invoke("game_mode").then((on) => {
-  gameNow = !!on;
+api.listen("desktop-covered", (on) => {
+  coveredNow = !!on;
+  applyGameMode();
+});
+api.listen("power-battery", (on) => {
+  batteryNow = !!on;
+  applyFx();
+});
+api.invoke("desktop_state").then((st) => {
+  if (!Array.isArray(st)) return;
+  [gameNow, coveredNow, batteryNow] = st.map(Boolean);
   applyGameMode();
 }).catch(() => {});
 
@@ -1479,11 +1512,16 @@ if (api.demo) {
 
 let lastFrame = 0;
 let frameSleeping = false;
+let frameNap = 0; // timer do "cochilo" (nada tocando)
 function frame(t) {
   // modo jogo: o laço dorme de vez (nem acorda a cada quadro do monitor)
   if (paused) return void (frameSleeping = true);
-  requestAnimationFrame(frame);
-  if (t - lastFrame < 31) return; // ~30 fps chega pra barra, letra e pulso
+  // nada tocando e o pulso já parou: cochila, acordando 4x por segundo
+  // (antes acordava a cada quadro do monitor — 144x/s num monitor de 144 Hz)
+  const idle = !(media.available && media.playing) && beat === 0;
+  if (idle) frameNap = setTimeout(() => { frameNap = 0; requestAnimationFrame(frame); }, 250);
+  else requestAnimationFrame(frame);
+  if (!idle && t - lastFrame < frameInterval()) return; // limite escolhido (30 fps por padrão)
   lastFrame = t;
   updateBeat();
   if (paused) return;
@@ -1832,7 +1870,9 @@ function syncVisualizer() {
   const miniOpen = $("#btnMini")?.classList.contains("on");
   const wallpaper = settings.wallpaperMode && settings.wallpaperVisualizer !== false;
   // com jogo em tela cheia ninguém está vendo: o analisador de áudio também para
-  const need = !!(settings.visualizer && !paused && (mainVisible || miniOpen || wallpaper));
+  // wallpaper coberto por uma janela maximizada: ninguém vê o grave lá
+  const wallVisible = wallpaper && !(coveredNow && settings.coverPause !== false);
+  const need = !!(settings.visualizer && !paused && (mainVisible || miniOpen || wallVisible));
   if (need === vizOnNow) return;
   vizOnNow = need;
   api.invoke("set_visualizer", { on: need }).catch(() => {});

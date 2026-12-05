@@ -41,6 +41,9 @@ export function initSettings(app) {
     $("#rowWallViz").classList.toggle("off", !settings.visualizer);
     $("#swParticles").classList.toggle("on", settings.particles);
     $("#swGamePause").classList.toggle("on", settings.gamePause !== false);
+    $("#swCoverPause").classList.toggle("on", settings.coverPause !== false);
+    $("#swBattery").classList.toggle("on", settings.batterySaver !== false);
+    document.querySelectorAll("#segFps button").forEach((b) => b.classList.toggle("sel", +b.dataset.v === (+settings.fpsCap || 30)));
     $("#swDropFx").classList.toggle("on", settings.dropFx);
     document.body.classList.toggle("no-visualizer", !app.vizOn());
     $("#swDiscordSpotify").classList.toggle("on", settings.discordSpotify);
@@ -319,6 +322,26 @@ export function initSettings(app) {
     saveSettings();
     renderSettings();
     applyFx();
+  });
+  $("#swCoverPause").addEventListener("click", () => {
+    settings.coverPause = settings.coverPause === false;
+    saveSettings();
+    renderSettings();
+    app.applyGameMode?.();
+  });
+  $("#swBattery").addEventListener("click", () => {
+    settings.batterySaver = settings.batterySaver === false;
+    saveSettings();
+    renderSettings();
+    app.applyFx?.();
+  });
+  $("#segFps").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-v]");
+    if (!b) return;
+    settings.fpsCap = +b.dataset.v;
+    saveSettings();
+    renderSettings();
+    app.applyFx?.();
   });
   $("#swGamePause").addEventListener("click", () => {
     settings.gamePause = settings.gamePause === false;

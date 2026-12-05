@@ -63,7 +63,8 @@ export function initCosmos(app) {
     const s = Math.round(Math.max(10, box.width) * dpr);
     if (s !== size) {
       size = s;
-      canvas.width = canvas.height = s;
+      canvas.width = canvas.height = s; // apaga o canvas: precisa redesenhar
+      still = false;
     }
   }
   addEventListener("resize", () => on && resize());
@@ -151,7 +152,10 @@ export function initCosmos(app) {
     return smooth;
   }
 
+  let still = false; // já desenhou parado: não redesenha igual
   function draw(t, beat) {
+    const live = spectrum && t - spectrumAt < 400;
+    if (still && beat === 0 && !live) return;
     if (!size) resize();
     const s = size, c = s / 2;
     ctx.clearRect(0, 0, s, s);
@@ -178,13 +182,20 @@ export function initCosmos(app) {
       ctx.strokeStyle = `rgba(245, 236, 214, ${a})`;
       ctx.stroke();
     }
+    let m = 0;
+    for (let i = 0; i < 64; i++) m = Math.max(m, b[i]);
+    still = beat === 0 && !live && m < 0.003;
   }
 
   /** ~30x por segundo (vem do frame do app). */
+  let cbShown = -1;
   function tick(pos, lyrics, key, beat) {
     if (!on) return;
     draw(performance.now(), beat);
-    root.style.setProperty("--cb", beat.toFixed(3));
+    if (Math.abs(beat - cbShown) > 0.004) {
+      cbShown = beat;
+      root.style.setProperty("--cb", beat.toFixed(3));
+    }
     tickLyrics(pos, lyrics, key);
   }
 

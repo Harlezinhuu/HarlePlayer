@@ -34,8 +34,11 @@ let lastT = 0, lastTime = "", lastBeat = -1;
 // jogo em tela cheia: só o tempo, 1x por segundo (o mini fica por cima do jogo)
 let gaming = false;
 function frame(t) {
-  requestAnimationFrame(frame);
-  if (t - lastT < (gaming ? 1000 : 31)) return;
+  // pausado e o pulso parado: confere 2x por segundo em vez de a cada quadro
+  const idle = !now.playing && beat === 0;
+  if (idle || gaming) setTimeout(() => requestAnimationFrame(frame), idle ? 500 : 1000);
+  else requestAnimationFrame(frame);
+  if (!idle && !gaming && t - lastT < 31) return;
   lastT = t;
   const pos = now.playing ? now.positionMs + (Date.now() - now.at) : now.positionMs;
   const p = now.durationMs > 0 ? Math.min(1, pos / now.durationMs) : 0;

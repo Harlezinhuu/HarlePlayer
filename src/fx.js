@@ -11,6 +11,8 @@ export function createFx(canvas, { getAccent }) {
   let running = false;
   let raf = 0;
   let last = 0;
+  let interval = 24; // ~40 fps; 66 (~15 fps) com a música parada
+  let calm = false, maxFps = 40;
 
   function fit() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -41,7 +43,7 @@ export function createFx(canvas, { getAccent }) {
   let accent = [255, 255, 255], accentAt = -1e9;
   function frame(t) {
     raf = requestAnimationFrame(frame);
-    if (t - last < 24) return; // ~40 fps: suave e bem mais leve em monitor de 144 Hz
+    if (t - last < interval) return; // ~40 fps: suave e bem mais leve em monitor de 144 Hz
     const dt = Math.min(0.05, (t - (last || t)) / 1000);
     last = t;
     if (t - accentAt > 500) { accent = getAccent(); accentAt = t; }
@@ -108,6 +110,16 @@ export function createFx(canvas, { getAccent }) {
     },
     setLevel(v) {
       level = v;
+    },
+    /** Música parada: as partículas continuam flutuando, mas a 15 fps. */
+    setCalm(on) {
+      calm = on;
+      interval = calm ? 66 : Math.max(24, 1000 / maxFps - 2);
+    },
+    /** Limite de quadros escolhido nas configurações (ou 15 na bateria). */
+    setMaxFps(fps) {
+      maxFps = Math.max(10, Math.min(40, fps || 40));
+      interval = calm ? 66 : Math.max(24, 1000 / maxFps - 2);
     },
     /** Onda saindo de um ponto (centro da capa). */
     beat(x, y, strength = 1) {

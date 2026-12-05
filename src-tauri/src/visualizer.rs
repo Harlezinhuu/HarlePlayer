@@ -66,6 +66,8 @@ pub struct Analyzer {
     cos: Vec<f32>,
     sin: Vec<f32>,
     band_peak: f32,
+    re: Vec<f32>,
+    im: Vec<f32>,
 }
 
 impl Analyzer {
@@ -88,6 +90,8 @@ impl Analyzer {
             cos: (0..FFT_N / 2).map(|i| (-2.0 * std::f32::consts::PI * i as f32 / FFT_N as f32).cos()).collect(),
             sin: (0..FFT_N / 2).map(|i| (-2.0 * std::f32::consts::PI * i as f32 / FFT_N as f32).sin()).collect(),
             band_peak: 1e-3,
+            re: vec![0.0; FFT_N],
+            im: vec![0.0; FFT_N],
         }
     }
 
@@ -105,8 +109,12 @@ impl Analyzer {
     /// de oitavas), cada uma 0–255, com ganho automático.
     pub fn spectrum(&mut self) -> Vec<u8> {
         let n = FFT_N;
-        let mut re: Vec<f32> = (0..n).map(|i| self.ring[(self.pos + i) % n] * self.window[i]).collect();
-        let mut im = vec![0f32; n];
+        // reaproveita os mesmos vetores (antes alocava dois novos 30x por segundo)
+        let (mut re, mut im) = (std::mem::take(&mut self.re), std::mem::take(&mut self.im));
+        for i in 0..n {
+            re[i] = self.ring[(self.pos + i) % n] * self.window[i];
+            im[i] = 0.0;
+        }
         fft(&mut re, &mut im, &self.cos, &self.sin);
         let bin_hz = self.rate / n as f32;
         let (lo, hi) = (40f32, 16000f32.min(self.rate / 2.0 - bin_hz));
@@ -131,6 +139,8 @@ impl Analyzer {
             let db = 20.0 * (v / self.band_peak).max(1e-6).log10();
             out.push(((db + 42.0) / 42.0 * 255.0).clamp(0.0, 255.0) as u8);
         }
+        self.re = re;
+        self.im = im;
         out
     }
 
