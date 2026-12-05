@@ -30,8 +30,8 @@ export function initSettings(app) {
       studio: "Capa grande e a letra inteira rolando ao lado.",
       minimal: "Só o relógio e um cartão. Leve o mouse pra baixo (barra) ou pra esquerda (fila).",
       orbit: "Capa redonda no centro, anel que pulsa no grave e a música dando a volta como uma órbita.",
-      cosmos: "Só o wallpaper, a capa virando um planeta com o espectro do som em volta e a letra palavra por palavra. Funciona também como wallpaper da área de trabalho.",
-    }[settings.hud || "classic"];
+    }[settings.hud || "classic"] || "";
+    document.querySelectorAll("#segWallHud button").forEach((b) => b.classList.toggle("sel", b.dataset.v === (settings.wallHud === "classic" ? "classic" : "cosmos")));
     app.applyHud?.();
     document.querySelectorAll("#segClock button").forEach((b) => b.classList.toggle("sel", b.dataset.v === settings.clockStyle));
     document.querySelectorAll("#segFit button").forEach((b) => b.classList.toggle("sel", b.dataset.v === (settings.wallFit || "auto")));
@@ -234,6 +234,13 @@ export function initSettings(app) {
     if (!b) return;
     settings.hud = b.dataset.v;
     saveSettings();
+    renderSettings();
+  });
+  $("#segWallHud").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-v]");
+    if (!b) return;
+    settings.wallHud = b.dataset.v;
+    saveSettings(); // a janela do wallpaper recarrega sozinha quando as configurações mudam
     renderSettings();
   });
   $("#segClock").addEventListener("click", (e) => {

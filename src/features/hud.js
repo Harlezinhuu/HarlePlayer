@@ -22,8 +22,10 @@ export function initHud(app, cosmos) {
   };
 
   function apply() {
-    // no wallpaper da área de trabalho só a Cosmos (feita pra isso) troca o visual
-    hud = IS_WALLPAPER ? (settings.hud === "cosmos" ? "cosmos" : "classic") : HUDS.includes(settings.hud) ? settings.hud : "classic";
+    // a área de trabalho tem o visual dela (Cosmos por padrão: é o que aparece com o
+    // app minimizado); a tela do app segue a HUD escolhida, sem a Cosmos
+    if (IS_WALLPAPER) hud = settings.wallHud === "classic" ? "classic" : "cosmos";
+    else hud = HUDS.includes(settings.hud) && settings.hud !== "cosmos" ? settings.hud : "classic";
     cosmos?.setOn(hud === "cosmos");
     for (const h of HUDS) document.body.classList.toggle(`hud-${h}`, h === hud);
     scene.hidden = !SCENE_HUDS.includes(hud);
