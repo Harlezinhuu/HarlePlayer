@@ -2,11 +2,11 @@
 // Vinil, Estúdio e Órbita desenham o "tocando agora" no #hudScene; a Minimal
 // mostra só relógio + cartão e revela a fila/barra quando o mouse chega perto.
 
-export const HUDS = ["classic", "vinyl", "studio", "minimal", "orbit"];
+export const HUDS = ["classic", "vinyl", "studio", "minimal", "orbit", "cosmos"];
 const SCENE_HUDS = ["vinyl", "studio", "orbit"];
 
 /** `app` = o que esta parte usa do resto do app (ver app.js). */
-export function initHud(app) {
+export function initHud(app, cosmos) {
   const { $, settings, esc, IS_WALLPAPER } = app;
   const scene = $("#hudScene");
   const lyr = $("#hsLyrics");
@@ -22,7 +22,9 @@ export function initHud(app) {
   };
 
   function apply() {
-    hud = IS_WALLPAPER ? "classic" : HUDS.includes(settings.hud) ? settings.hud : "classic";
+    // no wallpaper da área de trabalho só a Cosmos (feita pra isso) troca o visual
+    hud = IS_WALLPAPER ? (settings.hud === "cosmos" ? "cosmos" : "classic") : HUDS.includes(settings.hud) ? settings.hud : "classic";
+    cosmos?.setOn(hud === "cosmos");
     for (const h of HUDS) document.body.classList.toggle(`hud-${h}`, h === hud);
     scene.hidden = !SCENE_HUDS.includes(hud);
     if (hud === "orbit") sizeOrbit();
@@ -33,7 +35,8 @@ export function initHud(app) {
   }
 
   /** Troca de música / play / pause (vem do renderMini). */
-  function update({ key, title, artist, cover, durationMs, playing }) {
+  function update({ key, title, artist, cover, durationMs, playing, queue }) {
+    if (hud === "cosmos") return cosmos?.update({ key, title, artist, cover, playing, queue });
     if (scene.hidden) return;
     $("#hsTitle").textContent = key ? title : "Nada tocando";
     $("#hsArtist").textContent = key ? artist || "" : "Escolha uma música na busca ou na fila";
@@ -121,6 +124,7 @@ export function initHud(app) {
 
   /** ~30x por segundo (vem do frame): progresso, letra do Estúdio e anel da Órbita. */
   function tick(pos, durationMs, lyrics, lyricsKey, beat = 0) {
+    if (hud === "cosmos") return cosmos?.tick(pos, lyrics, lyricsKey, beat);
     if (scene.hidden) return;
     const pct = durationMs > 0 ? Math.min(1, Math.max(0, pos / durationMs)) : 0;
     $("#hsFill").style.transform = `scaleX(${pct.toFixed(4)})`;
@@ -186,7 +190,7 @@ export function initHud(app) {
   }
   let moveQueued = false;
   addEventListener("mousemove", (e) => {
-    if (hud !== "minimal" || moveQueued) return;
+    if ((hud !== "minimal" && hud !== "cosmos") || moveQueued) return;
     moveQueued = true;
     requestAnimationFrame(() => {
       moveQueued = false;
@@ -194,12 +198,12 @@ export function initHud(app) {
       const nearLeft = e.clientX < 90 || !!e.target.closest?.("#queue");
       if (nearBottom) revealDock(true);
       else if (document.body.classList.contains("reveal-dock")) revealDock(null);
-      if (nearLeft) revealQueue(true);
+      if (nearLeft && hud === "minimal") revealQueue(true);
       else if (document.body.classList.contains("reveal-queue")) revealQueue(null);
     });
   }, { passive: true });
   document.addEventListener("mouseleave", () => {
-    if (hud !== "minimal") return;
+    if (hud !== "minimal" && hud !== "cosmos") return;
     revealDock(null);
     revealQueue(null);
   });

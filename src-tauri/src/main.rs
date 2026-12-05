@@ -6,6 +6,7 @@ mod discord;
 mod gamemode;
 mod ducking;
 mod hotkeys;
+mod launcher;
 mod media;
 mod mini;
 mod net;
@@ -229,6 +230,18 @@ async fn set_mini(app: AppHandle, open: bool) -> Result<bool, String> {
 #[tauri::command]
 fn set_visualizer(app: AppHandle, on: bool) {
     visualizer::set(&app, on);
+}
+
+/// Mostra/esconde o painel rápido (o mesmo do Ctrl+Alt+H).
+#[tauri::command]
+fn launcher_toggle(app: AppHandle) -> Result<(), String> {
+    launcher::toggle(&app)
+}
+
+/// A HUD Cosmos quer o espectro inteiro (só aí a FFT roda).
+#[tauri::command]
+fn visualizer_spectrum(window: tauri::Window, on: bool) {
+    visualizer::set_spectrum(window.label(), on);
 }
 
 /// Baixa uma imagem (capa) pra desenhar no card do Wrapped sem "sujar" o canvas.
@@ -487,6 +500,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         None::<&str>,
     )?;
     let mini_item = CheckMenuItem::with_id(app, "mini", "Mini player", true, false, None::<&str>)?;
+    let quick = MenuItem::with_id(app, "launcher", "Busca rápida (Ctrl+Alt+H)", true, None::<&str>)?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let play = MenuItem::with_id(app, "playpause", "Tocar / pausar", true, None::<&str>)?;
     let next = MenuItem::with_id(app, "next", "Próxima", true, None::<&str>)?;
@@ -495,7 +509,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     let quit = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
-        &[&show, &mini_item, &wall, &sep1, &play, &next, &prev, &sep2, &quit],
+        &[&show, &quick, &mini_item, &wall, &sep1, &play, &next, &prev, &sep2, &quit],
     )?;
 
     app.manage(TrayState {
@@ -509,6 +523,9 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "show" => show_main(app),
+            "launcher" => {
+                let _ = launcher::toggle(app);
+            }
             "wallpaper" => {
                 let on = wall.is_checked().unwrap_or(false);
                 let handle = app.clone();
@@ -580,6 +597,13 @@ fn main() {
             }
             media::start_watcher(app.handle().clone());
             gamemode::start(app.handle().clone());
+            // painel rápido já carregado (escondido) pro 1º Ctrl+Alt+H abrir na hora
+            let h = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(4));
+                let h2 = h.clone();
+                let _ = h.run_on_main_thread(move || launcher::preload(&h2));
+            });
             discord::start();
             {
                 let h = app.handle().clone();
@@ -593,6 +617,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_media,
             game_mode,
+            visualizer_spectrum,
+            launcher_toggle,
             media_internal,
             media_control,
             http_get,

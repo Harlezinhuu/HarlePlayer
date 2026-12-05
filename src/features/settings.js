@@ -19,6 +19,10 @@ export function initSettings(app) {
     document.body.classList.toggle("lyrics-line", settings.lyricsMode !== "chunks");
     document.querySelectorAll("#segLyrics button").forEach((b) => b.classList.toggle("sel", b.dataset.v === settings.lyricsMode));
     for (const c of ["solid", "thin", "outline", "tall"]) document.body.classList.toggle(`clock-${c}`, settings.clockStyle === c);
+    const glass = ["leve", "forte", "off"].includes(settings.glass) ? settings.glass : "leve";
+    document.querySelectorAll("#segGlass button").forEach((b) => b.classList.toggle("sel", b.dataset.v === glass));
+    document.body.classList.toggle("glass-strong", glass === "forte");
+    document.body.classList.toggle("glass-off", glass === "off");
     document.querySelectorAll("#segHud button").forEach((b) => b.classList.toggle("sel", b.dataset.v === (settings.hud || "classic")));
     $("#hudHint").textContent = {
       classic: "Carrossel de capas no meio, fila na esquerda.",
@@ -26,6 +30,7 @@ export function initSettings(app) {
       studio: "Capa grande e a letra inteira rolando ao lado.",
       minimal: "Só o relógio e um cartão. Leve o mouse pra baixo (barra) ou pra esquerda (fila).",
       orbit: "Capa redonda no centro, anel que pulsa no grave e a música dando a volta como uma órbita.",
+      cosmos: "Só o wallpaper, a capa virando um planeta com o espectro do som em volta e a letra palavra por palavra. Funciona também como wallpaper da área de trabalho.",
     }[settings.hud || "classic"];
     app.applyHud?.();
     document.querySelectorAll("#segClock button").forEach((b) => b.classList.toggle("sel", b.dataset.v === settings.clockStyle));
@@ -211,6 +216,13 @@ export function initSettings(app) {
     app.shownLine = null;
     app.shownText = "";
     $("#lyricChunk").textContent = "";
+    saveSettings();
+    renderSettings();
+  });
+  $("#segGlass").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-v]");
+    if (!b) return;
+    settings.glass = b.dataset.v;
     saveSettings();
     renderSettings();
   });

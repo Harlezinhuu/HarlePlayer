@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Harle Player — Busca rápida</title>
+  <link rel="stylesheet" href="launcher.css" />
+</head>
+<body>
+  <div id="panel">
+    <div class="search">
+      <svg viewBox="0 0 24 24" class="i-search"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      <input id="q" type="text" placeholder="Buscar música, artista, leak…" autocomplete="off" spellcheck="false" />
+      <button id="svc" title="Trocar onde buscar (Tab)">YouTube</button>
+    </div>
+
+    <div id="now">
+      <img id="nowCover" alt="" draggable="false" />
+      <div class="now-text"><b id="nowTitle">Nada tocando</b><span id="nowArtist"></span></div>
+      <div class="now-ctrl">
+        <button data-c="prev" title="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5L9 12l10 7z" /></svg></button>
+        <button data-c="toggle" class="play" title="Tocar/pausar">
+          <svg viewBox="0 0 24 24" class="i-play"><path d="M7 4.5v15l13-7.5z" /></svg>
+          <svg viewBox="0 0 24 24" class="i-pause"><path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z" /></svg>
+        </button>
+        <button data-c="next" title="Próxima"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z" /></svg></button>
+      </div>
+      <div class="now-bar"><i id="nowFill"></i></div>
+    </div>
+
+    <div id="list" role="listbox"></div>
+
+    <div class="foot">
+      <span><kbd>↑</kbd><kbd>↓</kbd> navegar</span>
+      <span><kbd>Enter</kbd> tocar</span>
+      <span><kbd>Shift</kbd>+<kbd>Enter</kbd> pôr na fila</span>
+      <span><kbd>→</kbd> abrir playlist</span>
+      <span><kbd>Esc</kbd> fechar</span>
+    </div>
+  </div>
+  <script type="module" src="launcher.js"></script>
+</body>
+</html>

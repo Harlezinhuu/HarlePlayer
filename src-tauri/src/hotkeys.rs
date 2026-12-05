@@ -1,5 +1,5 @@
 //! Atalhos globais (funcionam com o app minimizado ou dentro de jogo):
-//! Ctrl+Alt+Espaço / → / ← / ↑ / ↓ / M. Usa RegisterHotKey do Windows numa
+//! Ctrl+Alt+Espaço / → / ← / ↑ / ↓ / M / L / H (painel rápido). Usa RegisterHotKey do Windows numa
 //! thread própria com fila de mensagens. Cada atalho vira um "hp-control" pro front.
 
 use tauri::AppHandle;
@@ -13,6 +13,7 @@ pub const KEYS: &[(i32, &str, &str)] = &[
     (5, "voldown", "Ctrl+Alt+↓"),
     (6, "mini", "Ctrl+Alt+M"),
     (7, "lyricsbar", "Ctrl+Alt+L"),
+    (8, "launcher", "Ctrl+Alt+H"),
 ];
 
 pub fn action_for(id: i32) -> Option<&'static str> {
@@ -45,6 +46,7 @@ mod imp {
             4 => VK_UP,
             5 => VK_DOWN,
             7 => 0x4C, // L
+            8 => 0x48, // H
             _ => 0x4D, // M
         }) as u32
     }
@@ -78,7 +80,12 @@ mod imp {
             while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
                 if msg.message == WM_HOTKEY {
                     if let Some(action) = action_for(msg.wParam as i32) {
-                        let _ = app.emit("hp-control", serde_json::json!({ "action": action, "from": "hotkey" }));
+                        if action == "launcher" {
+                            // o painel abre direto daqui (mais rápido que ir e voltar do front)
+                            let _ = crate::launcher::toggle(&app);
+                        } else {
+                            let _ = app.emit("hp-control", serde_json::json!({ "action": action, "from": "hotkey" }));
+                        }
                     }
                 }
             }

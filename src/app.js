@@ -22,6 +22,7 @@ import { initSearch } from "./features/search.js";
 import { initLibrary } from "./features/library.js";
 import { initArtist } from "./features/artist.js";
 import { initHud } from "./features/hud.js";
+import { initCosmos } from "./features/cosmos.js";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -117,6 +118,7 @@ const DEFAULTS = {
   clock24: true,
   clockStyle: "solid", // solid | thin | outline | tall
   edgeGlow: true, // brilho nas bordas da tela
+  glass: "leve", // vidro dos painéis: leve | forte | off
   hud: "classic", // classic | vinyl | studio | minimal
   wallpaperMode: false, // wallpaper animado atrás dos ícones
   wallpaperId: "builtin:aurora",
@@ -234,7 +236,11 @@ const player = IS_WALLPAPER
       findAlternate: findYoutubeAlternate,
       warmYouTube: !api.demo,
       onRunOut: radioFor,
-      onQueue: () => libraryUi.renderQueue(),
+      onQueue: () => {
+        libraryUi.renderQueue();
+        libraryUi.pushLauncher?.(); // painel rápido aberto vê a fila nova
+        renderMini(); // fila em arco da HUD Cosmos
+      },
       onState: (st) => {
         local = st.available ? st : null;
         // tocando aqui dentro: o leitor do Windows pode ir mais devagar
@@ -415,13 +421,35 @@ function updateArt(thumb) {
   const prev = artFlip ? $("#bgArtB") : $("#bgArtA");
   artFlip = !artFlip;
   if (thumb) {
-    next.style.backgroundImage = `url("${thumb}")`;
-    next.classList.add("show");
+    const img = new Image();
+    img.onload = () => {
+      if (lastThumb !== thumb) return;
+      drawBlurredArt(next, img);
+      next.classList.add("show");
+      prev.classList.remove("show");
+    };
+    img.onerror = () => {
+      next.classList.remove("show");
+      prev.classList.remove("show");
+    };
+    img.src = thumb;
   } else {
     next.classList.remove("show");
+    prev.classList.remove("show");
   }
-  prev.classList.remove("show");
   accentFrom(thumb);
+}
+
+/** Desenha a capa pequena e desfocada (o mesmo visual do blur de 70 px na tela
+ *  toda, mas calculado 1x por música num canvas de 72 px; a tela só estica). */
+function drawBlurredArt(canvas, img) {
+  const s = canvas.width;
+  const x = canvas.getContext("2d");
+  x.clearRect(0, 0, s, s);
+  x.filter = "blur(3px) saturate(1.5) brightness(0.62)";
+  // um pouco maior que o canvas: a borda do desfoque não fica escura
+  x.drawImage(img, -6, -6, s + 12, s + 12);
+  x.filter = "none";
 }
 
 // ---------- banco local (IndexedDB) com os arquivos de wallpaper ----------
@@ -821,6 +849,7 @@ function queueItemHtml(item, now, extra = "") {
 // (media, local… mudam o tempo todo); os setters deixam elas atualizarem.
 // ===================================================================
 const app = {
+  get publishNow() { return publishNow; },
   get sleepLabel() { return sleepLabel; },
   get cycleSleep() { return cycleSleep; },
   get tagBadge() { return tagBadge; },
@@ -1015,6 +1044,13 @@ window.addEventListener("resize", () => renderCarousel());
 // ===================================================================
 // Mini player + progresso
 // ===================================================================
+/** Próximas músicas da fila interna (pra HUD Cosmos). */
+function upcomingQueue() {
+  if (!player?.active) return [];
+  const { tracks, index } = player.queue.info();
+  return tracks.slice(index + 1, index + 5);
+}
+
 function renderMini() {
   const curKey = keyOf(media);
   const h = curKey ? history.find((x) => x.key === curKey) : null;
@@ -1046,7 +1082,7 @@ function renderMini() {
   if (cover) nc.src = cover;
   else nc.removeAttribute("src");
   document.body.classList.toggle("playing", !!(media.available && media.playing));
-  app.hudUpdate?.({ key: curKey, title: media.title, artist: [media.artist || media.album, via].filter(Boolean).join(" · "), cover, durationMs: media.durationMs, playing: media.available && media.playing });
+  app.hudUpdate?.({ key: curKey, title: media.title, artist: [media.artist || media.album, via].filter(Boolean).join(" · "), cover, durationMs: media.durationMs, playing: media.available && media.playing, queue: upcomingQueue() });
   renderModes();
   publishNow();
 }
@@ -1643,7 +1679,7 @@ const artistUi = initArtist(app);
 app.openArtist = (a) => artistUi.open(a);
 app.closeArtist = () => artistUi.close();
 // Estilos de HUD → features/hud.js
-const hudUi = initHud(app);
+const hudUi = initHud(app, initCosmos(app));
 app.applyHud = () => {
   hudUi.apply();
   renderMini();
@@ -2167,7 +2203,12 @@ render();
 
 api.listen("media-update", onMedia);
 if (!IS_WALLPAPER) {
-  api.listen("hp-control", (m) => m?.action && remoteUi.remoteCommand(m));
+  api.listen("hp-control", (m) => {
+    if (!m?.action) return;
+    // painel rápido (Ctrl+Alt+H) tem comandos próprios; o resto é igual ao controle do celular
+    if (m.action.startsWith("launcher-")) return libraryUi.launcherCommand(m);
+    remoteUi.remoteCommand(m);
+  });
   api.listen("hp-mini-ready", () => publishNow(true));
   api.listen("mini-mode", (on) => {
     $("#btnMini")?.classList.toggle("on", !!on);

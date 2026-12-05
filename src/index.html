@@ -12,8 +12,10 @@
 <body class="bg-dynamic clock-solid">
   <!-- ===== Fundo ===== -->
   <div id="bg" aria-hidden="true">
-    <div class="bg-art" id="bgArtA"></div>
-    <div class="bg-art" id="bgArtB"></div>
+    <!-- capa já desfocada, desenhada 1x por música num canvas pequeno (antes era
+         um desfoque de 70 px na tela inteira, refeito a cada batida do grave) -->
+    <canvas class="bg-art" id="bgArtA" width="72" height="72"></canvas>
+    <canvas class="bg-art" id="bgArtB" width="72" height="72"></canvas>
     <canvas id="bgFill" width="96" height="54" hidden></canvas>
     <img id="bgImage" alt="" hidden />
     <video id="bgVideo" autoplay muted loop playsinline hidden></video>
@@ -26,6 +28,25 @@
     <!-- brilho nas bordas da tela, na cor do fundo (pulsa no grave) -->
     <div class="edge-glow"><div class="edge-glow-pulse"></div></div>
   </div>
+
+  <!-- HUD Cosmos: planeta + espectro, letra palavra por palavra, fila em arco -->
+  <section id="cosmos" hidden>
+    <div class="cos-shade"></div>
+    <div id="cosLyrics" aria-live="off"></div>
+    <div class="cos-center">
+      <canvas id="cosCanvas"></canvas>
+      <div id="cosPlanet"><img alt="" draggable="false" /></div>
+    </div>
+    <div class="cos-deck">
+      <div id="cosDisc"><img alt="" draggable="false" /><i></i></div>
+      <div class="cos-ctrl">
+        <button data-cc="prev" title="Anterior">⏮</button>
+        <button data-cc="toggle" id="cosPlay" title="Tocar/pausar">▶</button>
+        <button data-cc="next" title="Próxima">⏭</button>
+      </div>
+      <ol id="cosArc"></ol>
+    </div>
+  </section>
 
   <!-- ===== Efeitos (partículas, ondas, explosão no drop) ===== -->
   <canvas id="fxCanvas" aria-hidden="true"></canvas>
@@ -257,8 +278,17 @@
         <button data-v="studio">Estúdio</button>
         <button data-v="minimal">Minimal</button>
         <button data-v="orbit">Órbita</button>
+        <button data-v="cosmos">Cosmos</button>
       </div>
       <p class="hint" id="hudHint"></p>
+
+      <label class="row-label">Vidro dos painéis</label>
+      <div class="seg" id="segGlass">
+        <button data-v="leve">Leve</button>
+        <button data-v="forte">Forte</button>
+        <button data-v="off">Desligado</button>
+      </div>
+      <p class="hint">O desfoque de vidro é o que mais pesa com wallpaper animado. Leve quase não muda o visual e pesa bem menos; Desligado é o mais leve de todos.</p>
 
       <label class="row-label">Relógio</label>
       <div class="seg" id="segClock">
@@ -381,6 +411,7 @@
         <span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Espaço</kbd> tocar / pausar</span>
         <span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>→</kbd> <kbd>←</kbd> próxima / anterior</span>
         <span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>↑</kbd> <kbd>↓</kbd> volume</span>
+        <span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>H</kbd> painel rápido: busca, fila e playlists sem abrir o app</span>
         <span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>M</kbd> mini player</span>
         <span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>L</kbd> letra flutuante</span>
       </div>

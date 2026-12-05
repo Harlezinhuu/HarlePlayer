@@ -846,7 +846,68 @@ export function initLibrary(app) {
     openTrackMenu(e.clientX, e.clientY, t);
   });
 
+  // ===================================================================
+  // Painel rápido (Ctrl+Alt+H): ele pede o estado e manda comandos por
+  // "hp-control"; a música continua tocando aqui na janela principal.
+  // ===================================================================
+  const brief = (t) => ({ title: t.title || "", artist: t.artist || "", cover: t.cover || t.thumb || null, url: t.url || null, service: t.service || null, durationMs: t.durationMs || 0, ...(t.tag ? { tag: t.tag } : {}) });
+  function launcherState() {
+    const curKey = app.keyOf(app.media);
+    const info = player?.active ? player.queue.info() : null;
+    return {
+      queue: info ? info.tracks.slice(info.index + 1, info.index + 30).map(brief) : [],
+      playlists: playlists.filter((p) => !p.hidden).map((p) => ({ id: p.id, name: p.name, count: p.tracks.length, cover: p.tracks.find((t) => t.cover)?.cover || null })),
+      recents: app.history.filter((h) => h.key !== curKey).slice(0, 20).map((h) => ({ key: h.key, title: h.title, artist: h.artist || "", cover: h.thumb || null })),
+      service: PLAYABLE[settings.service] ? settings.service : "ytmusic",
+    };
+  }
+  function pushLauncher() {
+    api.emit?.("hp-launcher-state", launcherState())?.catch?.(() => {});
+  }
+  function launcherCommand(m) {
+    const pl = m.id ? playlists.find((p) => p.id === m.id) : null;
+    switch (m.action) {
+      case "launcher-hello":
+        app.publishNow?.(true); // o painel acabou de abrir: manda tudo, com capa
+        return pushLauncher();
+      case "launcher-playlist": // ver as músicas de uma playlist no painel
+        if (pl) api.emit?.("hp-launcher-playlist", { id: pl.id, name: pl.name, tracks: pl.tracks.map(brief) })?.catch?.(() => {});
+        return;
+      case "launcher-play-playlist":
+        if (pl) playPlaylist(pl, Math.max(0, m.index || 0), !!m.shuffle);
+        break;
+      case "launcher-play-recent": {
+        if (!player) break;
+        const curKey = app.keyOf(app.media);
+        const items = app.history.filter((x) => x.key !== curKey).slice(0, 20);
+        const start = Math.max(0, items.findIndex((x) => x.key === m.key));
+        const svc = PLAYABLE[settings.service] ? settings.service : "ytmusic";
+        player.playQueue(items.map((x) => x.play || { title: x.title, artist: x.artist || "", cover: x.thumb || null, url: null, service: svc, durationMs: 0 }), start);
+        break;
+      }
+      case "launcher-play-list": { // resultados da busca: toca a lista a partir da escolhida
+        if (!player || !Array.isArray(m.tracks)) break;
+        const svc = m.service === "soundcloud" ? "soundcloud" : "ytmusic";
+        player.playQueue(m.tracks.slice(0, 50).map((t) => toTrack(t, svc)), Math.max(0, m.index || 0));
+        break;
+      }
+      case "launcher-jump":
+        if (player?.active) {
+          const info = player.queue.info();
+          player.queue.jump(info.index + 1 + Math.max(0, m.index || 0));
+        }
+        break;
+      default:
+        return false;
+    }
+    setTimeout(pushLauncher, 300);
+    renderQueue(true);
+    return true;
+  }
+
   return {
+    get launcherCommand() { return launcherCommand; },
+    get pushLauncher() { return pushLauncher; },
     get isPlaylistLink() { return isPlaylistLink; },
     get importPlaylistUrl() { return importPlaylistUrl; },
     get isSongLink() { return isSongLink; },

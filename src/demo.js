@@ -112,12 +112,18 @@ export function createDemoApi() {
   let demoVol = 0.6;
   window.__partyDeliver = (b) => (listeners["party-msg"] || []).forEach((cb) => cb(b));
   window.__demoEmit = (ev, data) => (listeners[ev] || []).forEach((cb) => cb(data)); // simula eventos do Rust (ex.: Discord)
-  return {
+  const demoApi = {
     demo: true,
     sampleTracks: TRACKS,
     listen(ev, cb) {
       (listeners[ev] ||= []).push(cb);
       return Promise.resolve(() => {});
+    },
+    // eventos entre janelas: no demo, o painel rápido roda num <iframe>
+    emit(ev, payload) {
+      (listeners[ev] || []).forEach((cb) => cb(payload));
+      for (const f of document.querySelectorAll("iframe")) f.contentWindow?.postMessage({ __hp: ev, payload }, "*");
+      return Promise.resolve();
     },
     async invoke(cmd, args = {}) {
       switch (cmd) {
@@ -272,4 +278,17 @@ export function createDemoApi() {
       }
     },
   };
+  // o painel (iframe) manda comandos e pede buscas por postMessage
+  addEventListener("message", async (e) => {
+    const d = e.data || {};
+    if (d.__hpEmit) (listeners[d.__hpEmit] || []).forEach((cb) => cb(d.payload));
+    if (d.__hpInvoke) {
+      try {
+        e.source.postMessage({ __hpReply: d.__hpInvoke, result: await demoApi.invoke(d.cmd, d.args) }, "*");
+      } catch (err) {
+        e.source.postMessage({ __hpReply: d.__hpInvoke, error: String(err) }, "*");
+      }
+    }
+  });
+  return demoApi;
 }

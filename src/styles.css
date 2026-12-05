@@ -34,8 +34,8 @@ svg { display: block; }
 /* ---------- vidro ---------- */
 .glass {
   background: var(--glass);
-  backdrop-filter: blur(24px) saturate(1.5);
-  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  backdrop-filter: blur(calc(24px * var(--glass-k, 0.42))) saturate(1.5);
+  -webkit-backdrop-filter: blur(calc(24px * var(--glass-k, 0.42))) saturate(1.5);
   border: 1px solid var(--stroke);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 24px 60px rgba(0, 0, 0, 0.35);
   border-radius: var(--radius);
@@ -44,9 +44,8 @@ svg { display: block; }
 /* ---------- fundo ---------- */
 #bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
 .bg-art {
-  position: absolute; inset: -12%;
-  background-size: cover; background-position: center;
-  filter: blur(70px) saturate(1.5) brightness(0.62);
+  position: absolute; inset: -12%; width: 124%; height: 124%;
+  object-fit: cover; display: block;
   transform: scale(1.15);
   opacity: 0; transition: opacity 1.4s ease;
 }
@@ -239,14 +238,14 @@ body.no-visualizer .edge-glow-pulse { display: none; }
 .tile-more {
   position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border: 0; border-radius: 50%;
   display: grid; place-items: center; background: rgba(10, 12, 20, 0.6); color: #fff;
-  backdrop-filter: blur(8px); opacity: 0; transition: opacity .15s, background .15s;
+  backdrop-filter: blur(calc(8px * var(--glass-k, 0.42))); opacity: 0; transition: opacity .15s, background .15s;
 }
 .tile-more svg { width: 16px; height: 16px; }
 .res-tile:hover .tile-more { opacity: 1; }
 .tile-more:hover { background: rgba(var(--accent), 0.9); }
 
 /* menu ⋯ */
-.ctx { background: rgba(16, 18, 30, 0.94); backdrop-filter: blur(24px) saturate(1.4); z-index: 30; max-height: 70vh; overflow-y: auto; min-width: 210px; }
+.ctx { background: rgba(16, 18, 30, 0.94); backdrop-filter: blur(calc(24px * var(--glass-k, 0.42))) saturate(1.4); z-index: 30; max-height: 70vh; overflow-y: auto; min-width: 210px; }
 .ctx button { gap: 10px; }
 .ctx button svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; flex: none; opacity: .8; }
 .ctx hr { border: 0; height: 1px; background: rgba(255, 255, 255, 0.1); margin: 5px 4px; }
@@ -293,7 +292,7 @@ body.playing .eq i { animation: eq 0.9s ease-in-out infinite; will-change: trans
   position: absolute; left: 50%; bottom: calc(50% - var(--card) * 0.68 - 52px); z-index: 120;
   display: flex; align-items: center; gap: 3px; padding: 7px 14px 7px 12px; border-radius: 999px;
   background: rgba(14, 16, 28, 0.62); border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(calc(14px * var(--glass-k, 0.42))) saturate(1.3); -webkit-backdrop-filter: blur(calc(14px * var(--glass-k, 0.42))) saturate(1.3);
   color: rgba(240, 244, 255, 0.92); font-size: 12px; font-weight: 600; white-space: nowrap;
   opacity: 0; transform: translate(-50%, 6px); pointer-events: none;
   transition: opacity 0.25s, transform 0.3s var(--ease);
@@ -311,8 +310,8 @@ body:not(.is-loading) #loadPill i { animation: none; }
   padding: 10px 10px 0; border-radius: 22px;
   background: rgba(255, 255, 255, 0.11);
   border: 1px solid rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(calc(18px * var(--glass-k, 0.42))) saturate(1.4);
+  -webkit-backdrop-filter: blur(calc(18px * var(--glass-k, 0.42))) saturate(1.4);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 30px 60px rgba(0, 0, 0, 0.45);
   transition: transform 0.7s var(--ease), opacity 0.7s var(--ease), filter 0.7s var(--ease);
   cursor: pointer; will-change: transform;
@@ -336,8 +335,8 @@ body:not(.is-loading) #loadPill i { animation: none; }
   padding: 18px 22px; overflow-y: auto; scrollbar-width: none;
   border-radius: 24px;
   background: var(--glass-strong);
-  backdrop-filter: blur(26px) saturate(1.5);
-  -webkit-backdrop-filter: blur(26px) saturate(1.5);
+  backdrop-filter: blur(calc(26px * var(--glass-k, 0.42))) saturate(1.5);
+  -webkit-backdrop-filter: blur(calc(26px * var(--glass-k, 0.42))) saturate(1.5);
   border: 1px solid var(--stroke);
   animation: rise 0.45s var(--ease);
 }
@@ -538,7 +537,7 @@ body.mode-wallpaper #volumePop { display: none !important; }
   transform: translate(-50%, 10px); opacity: 0; pointer-events: none;
   padding: 9px 14px; border-radius: 12px; font-size: 12.5px;
   background: var(--glass-strong); border: 1px solid var(--stroke);
-  backdrop-filter: blur(20px); transition: opacity .25s, transform .25s;
+  backdrop-filter: blur(calc(20px * var(--glass-k, 0.42))); transition: opacity .25s, transform .25s;
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
@@ -731,7 +730,7 @@ body.no-visualizer .bg-pulse, body.no-visualizer #clock::before, body.no-visuali
   position: fixed; z-index: 35; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: min(980px, 88vw); max-height: 86vh; overflow-y: auto; scrollbar-width: none;
   padding: 22px 24px; border-radius: 26px; animation: rise .35s var(--ease);
-  background: rgba(12, 14, 24, 0.9); backdrop-filter: blur(30px) saturate(1.4);
+  background: rgba(12, 14, 24, 0.9); backdrop-filter: blur(calc(30px * var(--glass-k, 0.42))) saturate(1.4);
   box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
 }
 .wr-head { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
@@ -768,7 +767,7 @@ body.no-visualizer .bg-pulse, body.no-visualizer #clock::before, body.no-visuali
 .wr-hours-l { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 4px; }
 .wr-empty { padding: 50px 20px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .wr-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; font-size: 11.5px; }
-#shareModal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(2,4,10,.6); backdrop-filter: blur(6px); }
+#shareModal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(2,4,10,.6); backdrop-filter: blur(calc(6px * var(--glass-k, 0.42))); }
 .share-box { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px; border-radius: 22px; background: var(--glass-strong); }
 #shareCanvas { height: min(72vh, 760px); width: auto; aspect-ratio: 9 / 16; border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
 .share-actions { display: flex; gap: 8px; }
@@ -799,7 +798,7 @@ body.mode-wallpaper #wrapped, body.mode-wallpaper #shareModal { display: none !i
 
 /* ---------- configurações em abas ---------- */
 #settings { width: 380px; }
-.set-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.07); margin: 4px 0 6px; position: sticky; top: -18px; z-index: 2; backdrop-filter: blur(20px); }
+.set-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.07); margin: 4px 0 6px; position: sticky; top: -18px; z-index: 2; backdrop-filter: blur(calc(20px * var(--glass-k, 0.42))); }
 .set-tabs button { flex: 1; height: 30px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 700; }
 .set-tabs button.sel { background: rgba(255,255,255,.15); color: var(--text); }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -842,7 +841,7 @@ body.layout-mirror.ui-idle #stage { transform: translateX(calc(0.5 * (clamp(230p
 #karaokeBar {
   position: fixed; z-index: 7; left: 50%; bottom: calc(3.2vh + 76px); transform: translateX(-50%);
   width: min(1040px, 74vw); padding: 12px 16px; border-radius: 20px; background: rgba(12,14,24,.82);
-  backdrop-filter: blur(24px); animation: rise .35s var(--ease);
+  backdrop-filter: blur(calc(24px * var(--glass-k, 0.42))); animation: rise .35s var(--ease);
 }
 .k-title { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 8px; }
 #kControls { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
@@ -946,7 +945,7 @@ body.mode-wallpaper #partyPanel { display: none !important; }
 
 /* ===== Freestyle ===== */
 #freestyle { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: radial-gradient(ellipse at 50% 40%, rgba(var(--accent), .18), rgba(6,8,14,.92) 60%); backdrop-filter: blur(18px); animation: rise .35s var(--ease); }
+  background: radial-gradient(ellipse at 50% 40%, rgba(var(--accent), .18), rgba(6,8,14,.92) 60%); backdrop-filter: blur(calc(18px * var(--glass-k, 0.42))); animation: rise .35s var(--ease); }
 #freestyle[hidden] { display: none; }
 .fs-top { position: absolute; top: 46px; left: 24px; right: 18px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
 .fs-card { width: min(640px, 92vw); padding: 26px 28px; border-radius: 22px; background: rgba(12,14,24,.82); max-height: 86vh; overflow: auto; }
@@ -1069,7 +1068,7 @@ body.mode-wallpaper #partyPanel { display: none !important; }
   display: grid; grid-template-columns: minmax(200px, 34%) 1fr; gap: 28px;
   padding: 26px 28px; border-radius: 26px;
   background: rgba(12, 13, 22, 0.88);
-  backdrop-filter: blur(30px) saturate(1.5); -webkit-backdrop-filter: blur(30px) saturate(1.5);
+  backdrop-filter: blur(calc(30px * var(--glass-k, 0.42))) saturate(1.5); -webkit-backdrop-filter: blur(calc(30px * var(--glass-k, 0.42))) saturate(1.5);
   border: 1px solid var(--stroke);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), 0 0 60px rgba(var(--accent), 0.18);
   animation: rise 0.4s var(--ease);
@@ -1129,7 +1128,7 @@ body.hud-vinyl #hudScene .hs-vinyl { display: block; position: relative; --disc:
   background:
     radial-gradient(circle, transparent 0 31%, rgba(0, 0, 0, 0) 31%),
     repeating-radial-gradient(circle, #121218 0 1.5px, #1c1c24 1.5px 3px);
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(255, 255, 255, 0.04), 0 0 calc(30px + var(--beat, 0) * 40px) rgba(var(--accent), 0.35);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(255, 255, 255, 0.04), 0 0 30px rgba(var(--accent), 0.3);
   animation: hsSpin 1.8s linear infinite; animation-play-state: paused;
 }
 /* reflexo de luz parado por cima (o disco gira por baixo) */
@@ -1244,8 +1243,8 @@ body.hud-orbit #hudScene .hs-orbit {
 .hs-orb-cover {
   position: absolute; inset: 24%; border-radius: 50%; overflow: hidden;
   background: radial-gradient(circle, rgb(var(--accent2)), rgb(var(--accent)));
-  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.08), 0 20px 60px rgba(0, 0, 0, 0.55), 0 0 calc(30px + var(--beat, 0) * 50px) rgba(var(--accent), 0.45);
-  transform: scale(calc(1 + var(--beat, 0) * 0.03));
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.08), 0 20px 60px rgba(0, 0, 0, 0.55), 0 0 30px rgba(var(--accent), 0.4);
+  transform: scale(calc(1 + var(--beat, 0) * 0.03)); will-change: transform;
 }
 .hs-orb-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 #hudScene.no-cover .hs-orb-cover img { visibility: hidden; }
@@ -1259,3 +1258,113 @@ body.hud-orbit #hsLine {
 }
 #hsLine.in { animation: hsLineIn 0.45s var(--ease) forwards; }
 @keyframes hsLineIn { from { opacity: 0; transform: translateY(8px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* =====================================================================
+   HUD Cosmos — wallpaper à mostra, planeta + espectro, letra palavra por
+   palavra, fila em arco. Leve: sem backdrop-filter; só o canvas se mexe.
+   ===================================================================== */
+#cosmos[hidden] { display: none; }
+#cosmos { position: fixed; inset: 0; z-index: 1; pointer-events: none; color: #f4ecd8; --cream: 245, 236, 214; --cb: 0; }
+/* escurece as bordas pro creme aparecer sobre qualquer wallpaper (estático) */
+.cos-shade { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 70% at 55% 50%, transparent 40%, rgba(0, 0, 0, 0.5) 100%); }
+
+body.hud-cosmos #carousel, body.hud-cosmos #queue, body.hud-cosmos #lyrics, body.hud-cosmos #hudScene,
+body.hud-cosmos #nowCard, body.hud-cosmos #loadPill, body.hud-cosmos #fxCanvas { display: none !important; }
+/* relógio fino no canto, como no vídeo */
+body.hud-cosmos #clock { left: auto; right: 3.2vw; top: 3.6vh; text-align: right; z-index: 3; }
+body.hud-cosmos #time {
+  font-size: clamp(26px, 4.4vh, 46px) !important; font-weight: 200 !important; letter-spacing: 0.02em; transform: none !important;
+  background: none !important; color: rgba(var(--cream), 0.92) !important; -webkit-text-fill-color: currentColor; filter: none !important;
+  text-shadow: 0 0 18px rgba(var(--cream), 0.25); -webkit-text-stroke: 0 !important;
+}
+body.hud-cosmos #date { color: rgba(var(--cream), 0.6); font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; font-size: 11px; margin: 0 0 4px; }
+/* barra embaixo só quando o mouse chega perto (igual à Minimal) */
+body.hud-cosmos #dock { transform: translate(-50%, calc(100% + 4vh)); opacity: 0; transition: transform 0.45s var(--ease), opacity 0.3s; }
+body.hud-cosmos.reveal-dock #dock, body.hud-cosmos #dock:focus-within, body.hud-cosmos #stage.searching ~ #dock { transform: translateX(-50%); opacity: 1; }
+
+/* ---------- planeta + espectro ---------- */
+.cos-center {
+  position: absolute; left: 57%; top: 46%; --planet: min(30vh, 22vw);
+  width: calc(var(--planet) * 2.2); height: calc(var(--planet) * 2.2); transform: translate(-50%, -50%);
+}
+#cosCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#cosPlanet {
+  position: absolute; left: 50%; top: 50%; width: calc(var(--planet) * 1.3); aspect-ratio: 1; border-radius: 50%; overflow: hidden;
+  transform: translate(-50%, -50%) scale(calc(1 + var(--cb) * 0.03)); will-change: transform;
+  background: radial-gradient(circle at 35% 30%, #d9d3c4, #6f6a60 70%, #2b2925);
+  box-shadow: 0 0 60px 10px rgba(var(--cream), 0.28), 0 0 160px 40px rgba(var(--cream), 0.12), inset -18px -24px 60px rgba(0, 0, 0, 0.55);
+}
+/* a capa em preto e branco, como a superfície de um planeta */
+#cosPlanet img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(1) contrast(1.15) brightness(1.02) sepia(0.12); }
+#cosPlanet::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.22), transparent 45%), radial-gradient(circle at 70% 78%, rgba(0, 0, 0, 0.45), transparent 60%); }
+#cosmos.no-cover #cosPlanet img, #cosmos.no-cover #cosDisc img { visibility: hidden; }
+
+/* ---------- letra palavra por palavra ---------- */
+#cosLyrics {
+  position: absolute; left: 4.5vw; top: 30vh; width: min(34vw, 620px);
+  font: 900 clamp(30px, 5.6vh, 64px) / 1.02 var(--font-ui); text-transform: uppercase; letter-spacing: -0.01em;
+  color: rgb(var(--cream)); text-shadow: 0 0 24px rgba(var(--cream), 0.35), 0 4px 20px rgba(0, 0, 0, 0.5);
+}
+#cosLyrics .cw { display: inline-block; opacity: 0; transform: translateY(0.25em) scale(0.92); filter: blur(6px); transition: opacity 0.25s, transform 0.35s var(--ease), filter 0.35s; }
+#cosLyrics .cw.in { opacity: 1; transform: none; filter: none; }
+#cosLyrics .cw.sm { font-size: 0.5em; vertical-align: 0.55em; color: rgba(var(--cream), 0.8); }
+
+/* ---------- disco + fila em arco ---------- */
+.cos-deck { position: absolute; left: 0; bottom: 7vh; --disc: min(24vh, 17vw); width: calc(var(--disc) * 2.6); height: calc(var(--disc) * 1.5); pointer-events: none; }
+#cosDisc {
+  position: absolute; left: calc(var(--disc) * -0.22); bottom: 0; width: var(--disc); aspect-ratio: 1; border-radius: 50%; overflow: hidden;
+  background: radial-gradient(circle at 40% 35%, #cfc8b8, #4a4640); box-shadow: 0 0 40px rgba(var(--cream), 0.18), 0 12px 40px rgba(0, 0, 0, 0.6);
+  animation: cosSpin 24s linear infinite; animation-play-state: paused;
+}
+#cosmos.is-playing #cosDisc { animation-play-state: running; }
+#cosDisc img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.1); }
+#cosDisc i { position: absolute; inset: 0; border-radius: 50%; background: repeating-radial-gradient(circle, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 4px); }
+@keyframes cosSpin { to { transform: rotate(360deg); } }
+.cos-ctrl {
+  position: absolute; left: calc(var(--disc) * 0.42); bottom: calc(var(--disc) * 1.16); display: flex; gap: 8px;
+  transform: rotate(-24deg); transform-origin: left center; pointer-events: auto;
+}
+.cos-ctrl button {
+  width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(var(--cream), 0.35); background: rgba(10, 10, 12, 0.55);
+  color: rgb(var(--cream)); font-size: 11px; cursor: pointer; display: grid; place-items: center; transition: background 0.2s, transform 0.2s;
+}
+.cos-ctrl button:hover { background: rgba(var(--cream), 0.18); transform: scale(1.08); }
+#cosArc { list-style: none; margin: 0; padding: 0; position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; }
+/* cada item gira em volta do centro do disco: um arco de -32° a +40° */
+#cosArc li {
+  position: absolute; left: calc(var(--disc) * 0.28); bottom: calc(var(--disc) * 0.5); height: 0; width: calc(var(--disc) * 2.2);
+  transform-origin: 0 0; transform: rotate(calc(-30deg + var(--i) * 11deg));
+  display: flex; align-items: center; gap: 9px; padding-left: calc(var(--disc) * 0.6);
+  pointer-events: auto; cursor: pointer;
+}
+#cosArc li > * { transform: translateY(-50%); }
+#cosArc li .ca-cover { width: 30px; height: 30px; flex: none; border-radius: 6px; overflow: hidden; background: rgba(var(--cream), 0.12); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); }
+#cosArc li .ca-cover img { width: 100%; height: 100%; object-fit: cover; }
+#cosArc li .ca-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8); }
+#cosArc li b { font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(var(--disc) * 1.25); }
+#cosArc li em { font-style: normal; font-size: 11px; color: rgba(var(--cream), 0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(var(--disc) * 1.25); }
+#cosArc li small { font-size: 8.5px; letter-spacing: 0.16em; color: rgba(var(--cream), 0.55); font-weight: 700; }
+#cosArc li.now { cursor: default; }
+#cosArc li.now .ca-cover { width: 40px; height: 40px; box-shadow: 0 0 18px rgba(var(--cream), 0.3); }
+#cosArc li.now b { font-size: 15px; }
+#cosArc li:not(.now):hover b { text-decoration: underline; }
+/* modo jogo: tudo parado */
+body.paused #cosDisc { animation-play-state: paused !important; }
+
+/* brilho que pulsa no grave: camada própria, só a opacidade muda (antes a sombra
+   era redesenhada a cada quadro) */
+.hs-vinyl::before, .hs-orbit::before {
+  content: ""; position: absolute; pointer-events: none; border-radius: 50%; will-change: opacity;
+  opacity: calc(var(--beat, 0) * 0.9);
+}
+.hs-vinyl::before { left: calc(var(--disc) * -0.08); top: calc(var(--disc) * -0.08); width: calc(var(--disc) * 1.16); height: calc(var(--disc) * 1.16); background: radial-gradient(circle, rgba(var(--accent), 0.5) 40%, transparent 70%); }
+.hs-orbit::before { inset: 16%; background: radial-gradient(circle, rgba(var(--accent), 0.55) 45%, transparent 72%); }
+
+/* ---------- vidro: Leve (padrão) / Forte / Desligado ----------
+   O desfoque é refeito toda vez que o fundo muda (wallpaper animado, pulso do
+   grave): quanto maior, mais pesa. Desligado = painel quase opaco, sem desfoque. */
+:root { --glass-k: 0.42; }
+body.glass-strong { --glass-k: 1; }
+body.glass-off { --glass-k: 0; }
+body.glass-off .glass, body.glass-off #results, body.glass-off #artistCard, body.glass-off #settings { background: rgba(14, 16, 24, 0.9) !important; }
+body.glass-off * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
