@@ -416,6 +416,21 @@ fn video_id_of(url: &str) -> Option<&str> {
 /// YouTube primeiro; busca normal: YouTube Music primeiro.
 pub fn merge_tracks(q: &str, music: Vec<Track>, videos: Vec<Track>, max: usize) -> Vec<Track> {
     let leaks = wants_leaks(q);
+    // vídeos do YouTube Music também vêm com título de vídeo de fã: mesma limpeza
+    let music: Vec<Track> = music
+        .into_iter()
+        .map(|mut t| {
+            if t.rank == 2 && (t.title.contains(" - ") || t.title.contains('(') || t.title.contains('[')) {
+                let (title, artist, tag) = youtube::clean_title(&t.title, &t.artist);
+                if !title.is_empty() {
+                    t.title = title;
+                    t.artist = artist;
+                    t.tag = t.tag.or(tag);
+                }
+            }
+            t
+        })
+        .collect();
     let (first, second) = if leaks { (videos, music) } else { (music, videos) };
     let mut seen_id = HashSet::new();
     let mut seen_key = HashSet::new();
@@ -1872,7 +1887,7 @@ mod tests {
     #[test]
     fn junta_youtube_music_e_youtube() {
         let music = vec![
-            tr("Truth No Dare (Sub Español)", "Yito", "https://music.youtube.com/watch?v=aaaaaaaaaaa", 2),
+            tr("【Sub Español】Juice WRLD - Truth No Dare (Unreleased) [Prod. Max Chris]", "Yito", "https://music.youtube.com/watch?v=aaaaaaaaaaa", 2),
             tr("Podcast 43", "CCMouse", "https://music.youtube.com/watch?v=bbbbbbbbbbb", 1),
         ];
         let videos = vec![
@@ -1889,6 +1904,15 @@ mod tests {
         assert_eq!(m.len(), 1);
         assert!(m[0].url.contains("music.youtube.com"));
         assert!(wants_leaks("juice wrld unreleased") && !wants_leaks("lucid dreams"));
+        // vídeo do YouTube Music com título sujo: limpa e vira repetida do original
+        let m = merge_tracks(
+            "juice wrld truth no dare unreleased",
+            vec![tr("Juice WRLD - Truth No Dare (Unreleased) [Prod. Max Chris] LYRIC VIDEO", "korzamusic", "https://music.youtube.com/watch?v=fffffffffff", 2)],
+            vec![tr("Truth No Dare", "Juice WRLD", "https://www.youtube.com/watch?v=STIWuK_WioM", 2)],
+            10,
+        );
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0].url, "https://www.youtube.com/watch?v=STIWuK_WioM");
     }
 
     #[test]
