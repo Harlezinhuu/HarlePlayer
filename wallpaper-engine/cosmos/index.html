@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<!-- Harle Cosmos para o Wallpaper Engine.
+     ARQUIVO GERADO por wallpaper-engine/build.mjs a partir de template.html +
+     src/features/cosmos.js. Edite o template, não o index.html. -->
+<title>Harle Cosmos</title>
+<style>
+  :root { --ease: cubic-bezier(0.22, 1, 0.36, 1); --font-ui: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #05060a; font-family: var(--font-ui); }
+
+  /* ---------- fundo ---------- */
+  #bg { position: fixed; inset: 0; overflow: hidden; }
+  #bgArt { position: absolute; inset: -6%; width: 112%; height: 112%; filter: brightness(0.62) saturate(1.2); }
+  #bgFile, #bgVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #bgAurora { position: absolute; inset: 0; background: #070b1c; }
+  #bgAurora i { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; filter: blur(60px); opacity: 0.55; will-change: transform; }
+  #bgAurora i:nth-child(1) { background: #2d6bff; left: -10vmax; top: -20vmax; animation: au1 26s ease-in-out infinite alternate; }
+  #bgAurora i:nth-child(2) { background: #00c2b8; right: -15vmax; top: 10vmax; animation: au2 32s ease-in-out infinite alternate; }
+  #bgAurora i:nth-child(3) { background: #7b3cff; left: 20vmax; bottom: -30vmax; animation: au3 38s ease-in-out infinite alternate; }
+  @keyframes au1 { to { transform: translate(25vmax, 15vmax) scale(1.2); } }
+  @keyframes au2 { to { transform: translate(-20vmax, 10vmax) scale(0.85); } }
+  @keyframes au3 { to { transform: translate(10vmax, -20vmax) scale(1.15); } }
+  [hidden] { display: none !important; }
+
+  /* ---------- relógio ---------- */
+  #clock { position: fixed; right: 3.2vw; top: 3.6vh; text-align: right; z-index: 3; color: #f4ecd8; }
+  #date { color: rgba(245, 236, 214, 0.6); font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; font-size: 11px; margin: 0 0 4px; }
+  #time { font-size: clamp(26px, 4.4vh, 46px); font-weight: 200; letter-spacing: 0.02em; line-height: 1; text-shadow: 0 0 18px rgba(245, 236, 214, 0.25); }
+
+  /* =====================================================================
+   HUD Cosmos — wallpaper à mostra, planeta + espectro, letra palavra por
+   palavra, fila em arco. Leve: sem backdrop-filter; só o canvas se mexe.
+   ===================================================================== */
+#cosmos[hidden] { display: none; }
+#cosmos { position: fixed; inset: 0; z-index: 1; pointer-events: none; color: #f4ecd8; --cream: 245, 236, 214; --cb: 0; }
+/* escurece as bordas pro creme aparecer sobre qualquer wallpaper (estático) */
+.cos-shade { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 70% at 55% 50%, transparent 40%, rgba(0, 0, 0, 0.5) 100%); }
+/* relógio fino no canto, como no vídeo */
+/* barra embaixo só quando o mouse chega perto (igual à Minimal) */
+
+/* ---------- planeta + espectro ---------- */
+.cos-center {
+  position: absolute; left: 57%; top: 46%; --planet: min(30vh, 22vw);
+  width: calc(var(--planet) * 2.2); height: calc(var(--planet) * 2.2); transform: translate(-50%, -50%);
+}
+#cosCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#cosPlanet {
+  position: absolute; left: 50%; top: 50%; width: calc(var(--planet) * 1.3); aspect-ratio: 1; border-radius: 50%; overflow: hidden;
+  transform: translate(-50%, -50%) scale(calc(1 + var(--cb) * 0.03)); will-change: transform;
+  background: radial-gradient(circle at 35% 30%, #d9d3c4, #6f6a60 70%, #2b2925);
+  box-shadow: 0 0 60px 10px rgba(var(--cream), 0.28), 0 0 160px 40px rgba(var(--cream), 0.12), inset -18px -24px 60px rgba(0, 0, 0, 0.55);
+}
+/* a capa em preto e branco, como a superfície de um planeta */
+#cosPlanet img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(1) contrast(1.15) brightness(1.02) sepia(0.12); }
+#cosPlanet::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.22), transparent 45%), radial-gradient(circle at 70% 78%, rgba(0, 0, 0, 0.45), transparent 60%); }
+#cosmos.no-cover #cosPlanet img, #cosmos.no-cover #cosDisc img { visibility: hidden; }
+
+/* ---------- letra palavra por palavra ---------- */
+#cosLyrics {
+  position: absolute; left: 4.5vw; top: 30vh; width: min(34vw, 620px);
+  font: 900 clamp(30px, 5.6vh, 64px) / 1.02 var(--font-ui); text-transform: uppercase; letter-spacing: -0.01em;
+  color: rgb(var(--cream)); text-shadow: 0 0 24px rgba(var(--cream), 0.35), 0 4px 20px rgba(0, 0, 0, 0.5);
+}
+#cosLyrics .cw { display: inline-block; opacity: 0; transform: translateY(0.25em) scale(0.92); filter: blur(6px); transition: opacity 0.25s, transform 0.35s var(--ease), filter 0.35s; }
+#cosLyrics .cw.in { opacity: 1; transform: none; filter: none; }
+#cosLyrics .cw.sm { font-size: 0.5em; vertical-align: 0.55em; color: rgba(var(--cream), 0.8); }
+
+/* ---------- disco + fila em arco ---------- */
+.cos-deck { position: absolute; left: 0; bottom: 7vh; --disc: min(24vh, 17vw); width: calc(var(--disc) * 2.6); height: calc(var(--disc) * 1.5); pointer-events: none; }
+#cosDisc {
+  position: absolute; left: calc(var(--disc) * -0.22); bottom: 0; width: var(--disc); aspect-ratio: 1; border-radius: 50%; overflow: hidden;
+  background: radial-gradient(circle at 40% 35%, #cfc8b8, #4a4640); box-shadow: 0 0 40px rgba(var(--cream), 0.18), 0 12px 40px rgba(0, 0, 0, 0.6);
+  animation: cosSpin 24s linear infinite; animation-play-state: paused;
+}
+#cosmos.is-playing #cosDisc { animation-play-state: running; }
+#cosDisc img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.1); }
+#cosDisc i { position: absolute; inset: 0; border-radius: 50%; background: repeating-radial-gradient(circle, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 4px); }
+@keyframes cosSpin { to { transform: rotate(360deg); } }
+.cos-ctrl {
+  position: absolute; left: calc(var(--disc) * 0.42); bottom: calc(var(--disc) * 1.16); display: flex; gap: 8px;
+  transform: rotate(-24deg); transform-origin: left center; pointer-events: auto;
+}
+.cos-ctrl button {
+  width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(var(--cream), 0.35); background: rgba(10, 10, 12, 0.55);
+  color: rgb(var(--cream)); font-size: 11px; cursor: pointer; display: grid; place-items: center; transition: background 0.2s, transform 0.2s;
+}
+.cos-ctrl button:hover { background: rgba(var(--cream), 0.18); transform: scale(1.08); }
+#cosArc { list-style: none; margin: 0; padding: 0; position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; }
+/* cada item gira em volta do centro do disco: um arco de -32° a +40° */
+#cosArc li {
+  position: absolute; left: calc(var(--disc) * 0.28); bottom: calc(var(--disc) * 0.5); height: 0; width: calc(var(--disc) * 2.2);
+  transform-origin: 0 0; transform: rotate(calc(-30deg + var(--i) * 11deg));
+  display: flex; align-items: center; gap: 9px; padding-left: calc(var(--disc) * 0.6);
+  pointer-events: auto; cursor: pointer;
+}
+#cosArc li > * { transform: translateY(-50%); }
+#cosArc li .ca-cover { width: 30px; height: 30px; flex: none; border-radius: 6px; overflow: hidden; background: rgba(var(--cream), 0.12); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); }
+#cosArc li .ca-cover img { width: 100%; height: 100%; object-fit: cover; }
+#cosArc li .ca-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8); }
+#cosArc li b { font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(var(--disc) * 1.25); }
+#cosArc li em { font-style: normal; font-size: 11px; color: rgba(var(--cream), 0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(var(--disc) * 1.25); }
+#cosArc li small { font-size: 8.5px; letter-spacing: 0.16em; color: rgba(var(--cream), 0.55); font-weight: 700; }
+#cosArc li.now { cursor: default; }
+#cosArc li.now .ca-cover { width: 40px; height: 40px; box-shadow: 0 0 18px rgba(var(--cream), 0.3); }
+#cosArc li.now b { font-size: 15px; }
+#cosArc li:not(.now):hover b { text-decoration: underline; }
+/* modo jogo: tudo parado */
+
+  /* no Wallpaper Engine não dá pra controlar o player: sem botões */
+  .cos-ctrl { display: none; }
+  #cosArc li { cursor: default; }
+  #cosmos.no-media .cos-center, #cosmos.no-media .cos-deck, #cosmos.no-media #cosLyrics { opacity: 0.35; }
+  #hint { position: fixed; left: 50%; bottom: 4vh; transform: translateX(-50%); color: rgba(245, 236, 214, 0.55); font-size: 12px; letter-spacing: 0.04em; text-shadow: 0 2px 8px #000; }
+</style>
+</head>
+<body>
+  <div id="bg">
+    <div id="bgAurora" hidden><i></i><i></i><i></i></div>
+    <canvas id="bgArt" width="96" height="54"></canvas>
+    <img id="bgFile" alt="" hidden />
+    <video id="bgVideo" muted loop autoplay playsinline hidden></video>
+  </div>
+
+  <div id="clock"><p id="date"></p><div id="time"></div></div>
+
+  <section id="cosmos" class="no-media">
+    <div class="cos-shade"></div>
+    <div id="cosLyrics" aria-live="off"></div>
+    <div class="cos-center">
+      <canvas id="cosCanvas"></canvas>
+      <div id="cosPlanet"><img alt="" draggable="false" /></div>
+    </div>
+    <div class="cos-deck">
+      <div id="cosDisc"><img alt="" draggable="false" /><i></i></div>
+      <div class="cos-ctrl"><button data-cc="toggle" id="cosPlay">▶</button></div>
+      <ol id="cosArc"></ol>
+    </div>
+  </section>
+  <p id="hint" hidden>Ligue a "Integração de mídia" nas configurações do Wallpaper Engine pra ver a música.</p>
+
+<script>
+(() => {
+  "use strict";
+  // ================= Cosmos (o mesmo código do Harle Player) =================
+  // HUD Cosmos: o wallpaper animado inteiro à mostra, a capa vira um planeta em
+// preto e branco com o espectro do som em volta, a letra aparece palavra por
+// palavra à esquerda e a fila fica num arco em volta de um disco no canto.
+// Feita pra ser leve: nada de vidro desfocado; só um canvas pequeno se mexe.
+
+/** Palavras "pequenas" que ficam menores na letra (como tipografia de clipe). */
+const SMALL = new Set(
+  "a an the of in on to at by for my your our his her its is am are was be and or but so as i me we you it de da do das dos o os as e em no na nos nas um uma que pra pro por com se te me eu tu ele ela".split(" "),
+);
+
+function isSmallWord(w) {
+  return SMALL.has(w.toLowerCase().replace(/[^\p{L}']/gu, ""));
+}
+
+/**
+ * Quando cada palavra da linha aparece: espalha pelo tempo da linha (75% dele,
+ * no máximo 4,5 s), proporcional ao tamanho da palavra.
+ */
+function wordTimes(words, start, end) {
+  const span = Math.min(4500, Math.max(400, (end - start) * 0.75));
+  const total = words.reduce((s, w) => s + w.length + 2, 0) || 1;
+  let acc = 0;
+  return words.map((w) => {
+    const t = start + (acc / total) * span;
+    acc += w.length + 2;
+    return t;
+  });
+}
+
+/** `app` = o que esta parte usa do resto do app (ver app.js). */
+function initCosmos(app) {
+  const { $, api, esc, IS_WALLPAPER } = app;
+  const root = $("#cosmos");
+  const canvas = $("#cosCanvas");
+  const ctx = canvas.getContext("2d");
+  const lyr = $("#cosLyrics");
+  let on = false;
+  let spectrum = null, spectrumAt = 0;
+  const smooth = new Float32Array(64);
+  let size = 0;
+  let lineIdx = -2, lineKey = null, wordEls = [], times = [];
+
+  api.listen("audio-spectrum", (sp) => {
+    spectrum = sp;
+    spectrumAt = performance.now();
+  });
+
+  function setOn(v) {
+    if (on === v) return;
+    on = v;
+    root.hidden = !v;
+    api.invoke("visualizer_spectrum", { on: v }).catch(() => {});
+    if (v) {
+      resize();
+      lineIdx = -2;
+      lineKey = null;
+    }
+  }
+
+  function resize() {
+    const box = canvas.getBoundingClientRect();
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const s = Math.round(Math.max(10, box.width) * dpr);
+    if (s !== size) {
+      size = s;
+      canvas.width = canvas.height = s; // apaga o canvas: precisa redesenhar
+      still = false;
+    }
+  }
+  addEventListener("resize", () => on && resize());
+
+  // ---------- tocando agora + fila em arco ----------
+  function update({ key, title, artist, cover, playing, queue }) {
+    if (!on) return;
+    for (const id of ["#cosPlanet img", "#cosDisc img"]) {
+      const img = root.querySelector(id);
+      if (cover) img.src = cover;
+      else img.removeAttribute("src");
+    }
+    root.classList.toggle("no-cover", !cover);
+    root.classList.toggle("is-playing", !!playing);
+    $("#cosPlay").innerHTML = playing ? "❚❚" : "▶";
+    // agora + até 4 próximas, num arco em volta do disco
+    const items = [{ title: key ? title : "Nada tocando", artist: key ? artist : "", cover, now: true }, ...(queue || []).slice(0, 4)];
+    $("#cosArc").innerHTML = items
+      .map(
+        (t, i) => `<li style="--i:${i}" ${t.now ? 'class="now"' : `data-up="${i - 1}"`}>
+          <span class="ca-cover">${t.cover ? `<img src="${esc(t.cover)}" alt="" loading="lazy" draggable="false">` : ""}</span>
+          <span class="ca-text">${t.now ? `<small>TOCANDO</small>` : ""}<b>${esc(t.title || "")}</b><em>${esc(t.artist || "")}</em></span>
+        </li>`,
+      )
+      .join("");
+  }
+
+  // ---------- letra palavra por palavra ----------
+  function showLine(lines, idx) {
+    lineIdx = idx;
+    const l = idx >= 0 ? lines[idx] : null;
+    const text = (l?.text || "").trim();
+    if (!text) {
+      lyr.innerHTML = "";
+      wordEls = [];
+      times = [];
+      return;
+    }
+    const words = text.split(/\s+/);
+    const end = lines[idx + 1]?.t ?? l.t + 4000;
+    times = wordTimes(words, l.t, end);
+    lyr.innerHTML = words.map((w) => `<span class="cw${isSmallWord(w) ? " sm" : ""}">${esc(w)}</span>`).join(" ");
+    wordEls = [...lyr.children];
+  }
+
+  function tickLyrics(pos, lyrics, key) {
+    const L = lyrics && lyrics.key === key ? lyrics : null;
+    if (!L) {
+      if (lineKey !== null) {
+        lineKey = null;
+        lyr.innerHTML = "";
+        wordEls = [];
+      }
+      return;
+    }
+    if (lineKey !== key) {
+      lineKey = key;
+      lineIdx = -2;
+    }
+    let idx = -1;
+    for (let lo = 0, hi = L.lines.length - 1; lo <= hi; ) {
+      const mid = (lo + hi) >> 1;
+      if (L.lines[mid].t <= pos) { idx = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    if (idx !== lineIdx) showLine(L.lines, idx);
+    for (let i = 0; i < wordEls.length; i++) {
+      if (!wordEls[i].classList.contains("in") && pos >= times[i]) wordEls[i].classList.add("in");
+    }
+  }
+
+  // ---------- espectro em volta do planeta ----------
+  function bands(t, beat) {
+    // sem espectro do Rust (demo, ou analisador desligado): inventa um a partir do grave
+    const live = spectrum && t - spectrumAt < 400;
+    for (let i = 0; i < 64; i++) {
+      let v;
+      if (live) v = (spectrum[i] || 0) / 255;
+      else {
+        const tilt = 1 - i / 80;
+        v = Math.max(0, beat * tilt * (0.55 + 0.45 * Math.sin(t / 260 + i * 0.7) * Math.sin(t / 610 + i * 1.3)));
+      }
+      // sobe rápido, desce devagar (como um VU)
+      smooth[i] += (v - smooth[i]) * (v > smooth[i] ? 0.55 : 0.14);
+    }
+    return smooth;
+  }
+
+  let still = false; // já desenhou parado: não redesenha igual
+  function draw(t, beat) {
+    const live = spectrum && t - spectrumAt < 400;
+    if (still && beat === 0 && !live) return;
+    if (!size) resize();
+    const s = size, c = s / 2;
+    ctx.clearRect(0, 0, s, s);
+    const b = bands(t, beat);
+    const inner = s * 0.3, maxLen = s * 0.2;
+    const N = 64;
+    // grave em cima, espelhado pros dois lados, agudo embaixo
+    const bar = (i, side) => {
+      const ang = -Math.PI / 2 + side * (i + 0.5) / N * Math.PI;
+      const len = 0.04 + b[i] * b[i] * 0.96;
+      const r1 = inner + maxLen * len;
+      ctx.moveTo(c + Math.cos(ang) * inner, c + Math.sin(ang) * inner);
+      ctx.lineTo(c + Math.cos(ang) * r1, c + Math.sin(ang) * r1);
+    };
+    ctx.lineCap = "round";
+    // brilho: o mesmo traço largo e transparente por baixo (bem mais barato que shadowBlur)
+    for (const [w, a] of [[s * 0.022, 0.1], [s * 0.0065, 0.95]]) {
+      ctx.beginPath();
+      for (let i = 0; i < N; i++) {
+        bar(i, 1);
+        bar(i, -1);
+      }
+      ctx.lineWidth = w;
+      ctx.strokeStyle = `rgba(245, 236, 214, ${a})`;
+      ctx.stroke();
+    }
+    let m = 0;
+    for (let i = 0; i < 64; i++) m = Math.max(m, b[i]);
+    still = beat === 0 && !live && m < 0.003;
+  }
+
+  /** ~30x por segundo (vem do frame do app). */
+  let cbShown = -1;
+  function tick(pos, lyrics, key, beat) {
+    if (!on) return;
+    draw(performance.now(), beat);
+    if (Math.abs(beat - cbShown) > 0.004) {
+      cbShown = beat;
+      root.style.setProperty("--cb", beat.toFixed(3));
+    }
+    tickLyrics(pos, lyrics, key);
+  }
+
+  // controles do disco
+  root.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-cc]");
+    if (b) return app.control(b.dataset.cc);
+    const up = e.target.closest("li[data-up]");
+    if (up && app.player?.active) {
+      const info = app.player.queue.info();
+      app.player.queue.jump(info.index + 1 + +up.dataset.up);
+    }
+  });
+
+  return { setOn, update, tick, get on() { return on; }, isWallpaper: IS_WALLPAPER };
+}
+
+  // ===========================================================================
+
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const handlers = {};
+  const api = {
+    listen(ev, cb) { (handlers[ev] ||= []).push(cb); },
+    invoke() { return Promise.resolve(); },
+  };
+  const emit = (ev, data) => (handlers[ev] || []).forEach((f) => f(data));
+  const cosmos = initCosmos({ $, api, esc, IS_WALLPAPER: true, control() {}, player: null });
+  cosmos.setOn(true);
+  const root = $("#cosmos");
+
+  // ---------- configurações (as do Wallpaper Engine) ----------
+  const opts = { fundo: "capa", arquivo: "", video: "", letra: true, relogio: true, fps: 30 };
+
+  // ---------- tocando agora (Integração de mídia do Wallpaper Engine) ----------
+  const now = { title: "", artist: "", cover: "", playing: false, pos: 0, dur: 0, at: performance.now(), timeline: false };
+  let lyrics = null;
+  const keyOf = () => (now.title ? `${now.title}|${now.artist}`.toLowerCase() : "");
+
+  function pushNow() {
+    const key = keyOf();
+    root.classList.toggle("no-media", !key);
+    cosmos.update({ key, title: now.title, artist: now.artist, cover: now.cover, playing: now.playing, queue: [] });
+  }
+
+  function position() {
+    // o Wallpaper Engine manda a posição de vez em quando: no meio, conta o tempo
+    return now.pos + (now.playing ? performance.now() - now.at : 0);
+  }
+
+  // ---------- letra sincronizada (LRCLIB, aberto e sem chave) ----------
+  function cleanTitle(t) {
+    return t
+      .replace(/\s*[([](?:feat|ft|with|prod|official|lyric|lyrics|audio|video|visualizer|explicit|remaster)[^)\]]*[)\]]/gi, "")
+      .replace(/\s+-\s+(?:official|lyric|audio|video|remaster).*$/i, "")
+      .trim();
+  }
+  function parseLrc(text) {
+    const lines = [];
+    for (const raw of String(text || "").split(/\r?\n/)) {
+      const tags = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
+      if (!tags.length) continue;
+      const words = raw.replace(/\[[^\]]*\]/g, "").trim();
+      for (const m of tags) lines.push({ t: Math.round((+m[1] * 60 + +m[2]) * 1000), text: words });
+    }
+    return lines.sort((a, b) => a.t - b.t);
+  }
+  let lyricsFor = "";
+  async function loadLyrics() {
+    const key = keyOf();
+    if (!key || key === lyricsFor) return;
+    lyricsFor = key;
+    lyrics = null;
+    if (!opts.letra) return;
+    const track = cleanTitle(now.title), artist = now.artist.split(/,|&| x | feat\.? /i)[0].trim();
+    const q = (o) => Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
+    try {
+      let synced = null;
+      const r = await fetch(`https://lrclib.net/api/get?${q({ track_name: track, artist_name: artist, duration: now.dur ? Math.round(now.dur / 1000) : "" })}`);
+      if (r.ok) synced = (await r.json()).syncedLyrics;
+      if (!synced) {
+        const s = await fetch(`https://lrclib.net/api/search?${q({ track_name: track, artist_name: artist })}`);
+        if (s.ok) synced = (await s.json()).find((x) => x.syncedLyrics)?.syncedLyrics;
+      }
+      if (keyOf() !== key) return; // trocou de música no meio
+      const lines = parseLrc(synced);
+      if (lines.length) lyrics = { key, lines };
+    } catch {
+      lyricsFor = ""; // sem internet: tenta de novo na próxima
+    }
+  }
+
+  // ---------- som: 128 valores (64 esquerda + 64 direita), grave → agudo ----------
+  const spectrum = new Uint8Array(64);
+  let peak = 0.2, beat = 0, lastAudio = 0;
+  function onAudio(arr) {
+    lastAudio = performance.now();
+    let m = 0;
+    for (let i = 0; i < 64; i++) m = Math.max(m, arr[i] || 0, arr[i + 64] || 0);
+    // ganho automático: música baixa ou alta enche o anel do mesmo jeito
+    peak = Math.max(0.08, m > peak ? m : peak * 0.995);
+    for (let i = 0; i < 64; i++) {
+      const v = Math.max(arr[i] || 0, arr[i + 64] || 0) / peak;
+      spectrum[i] = Math.min(255, Math.round(Math.pow(v, 0.85) * 255));
+    }
+    emit("audio-spectrum", spectrum);
+    let bass = 0;
+    for (let i = 0; i < 6; i++) bass += spectrum[i] / 255;
+    const b = bass / 6;
+    beat += (b - beat) * (b > beat ? 0.6 : 0.12);
+  }
+
+  // ---------- fundo ----------
+  const art = $("#bgArt"), actx = art.getContext("2d");
+  function drawArt() {
+    actx.clearRect(0, 0, art.width, art.height);
+    if (!now.cover) return;
+    const img = new Image();
+    img.onload = () => {
+      actx.filter = "blur(6px)";
+      const s = Math.max(art.width / img.width, art.height / img.height) * 1.15;
+      actx.drawImage(img, (art.width - img.width * s) / 2, (art.height - img.height * s) / 2, img.width * s, img.height * s);
+    };
+    img.src = now.cover;
+  }
+  function applyBackground() {
+    const file = $("#bgFile"), vid = $("#bgVideo");
+    const isFile = opts.fundo === "arquivo" && (opts.video || opts.arquivo);
+    $("#bgAurora").hidden = !(opts.fundo === "aurora" || (opts.fundo === "capa" && !now.cover));
+    art.hidden = !(opts.fundo === "capa" && now.cover);
+    file.hidden = !(isFile && !opts.video);
+    vid.hidden = !(isFile && opts.video);
+    if (isFile && opts.video) {
+      if (vid.dataset.src !== opts.video) { vid.dataset.src = opts.video; vid.src = "file:///" + opts.video; }
+      vid.play().catch(() => {});
+    } else {
+      vid.pause();
+      if (isFile) file.src = "file:///" + opts.arquivo;
+    }
+  }
+
+  // ---------- relógio ----------
+  function clock() {
+    const d = new Date();
+    $("#time").textContent = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    $("#date").textContent = d.toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
+  }
+  clock();
+  setInterval(clock, 10_000);
+
+  // ---------- quadros: no limite do Wallpaper Engine (30 por padrão) ----------
+  let last = 0;
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (t - last < 1000 / opts.fps - 2) return;
+    last = t;
+    // sem som há um tempo: o grave desce até parar (e a Cosmos para de redesenhar)
+    if (t - lastAudio > 300) beat = beat < 0.003 ? 0 : beat * 0.85;
+    cosmos.tick(position(), opts.letra ? lyrics : null, keyOf(), beat);
+  }
+  requestAnimationFrame(frame);
+
+  // ---------- ligações com o Wallpaper Engine ----------
+  const W = window;
+  W.wallpaperPropertyListener = {
+    applyUserProperties(p) {
+      if (p.fundo) opts.fundo = p.fundo.value;
+      if (p.arquivo) opts.arquivo = p.arquivo.value ? decodeURIComponent(p.arquivo.value) : "";
+      if (p.video) opts.video = p.video.value ? decodeURIComponent(p.video.value) : "";
+      if (p.letra) { opts.letra = !!p.letra.value; lyricsFor = ""; loadLyrics(); }
+      if (p.relogio) opts.relogio = !!p.relogio.value;
+      $("#clock").hidden = !opts.relogio;
+      applyBackground();
+    },
+    applyGeneralProperties(p) {
+      if (p.fps) opts.fps = Math.max(10, Math.min(60, p.fps));
+    },
+  };
+  W.wallpaperRegisterAudioListener?.(onAudio);
+  W.wallpaperRegisterMediaStatusListener?.((e) => {
+    $("#hint").hidden = !!e.enabled;
+  });
+  W.wallpaperRegisterMediaPropertiesListener?.((e) => {
+    now.title = e.title || "";
+    now.artist = e.artist || e.albumArtist || "";
+    now.pos = 0; now.at = performance.now(); now.timeline = false;
+    pushNow();
+    loadLyrics();
+  });
+  W.wallpaperRegisterMediaThumbnailListener?.((e) => {
+    const t = e.thumbnail || "";
+    now.cover = !t ? "" : t.startsWith("data:") ? t : `data:image/png;base64,${t}`;
+    pushNow();
+    drawArt();
+    applyBackground();
+  });
+  W.wallpaperRegisterMediaPlaybackListener?.((e) => {
+    const playing = e.state === (W.wallpaperMediaIntegration?.PLAYBACK_PLAYING ?? 1);
+    now.pos = position(); now.at = performance.now(); now.playing = playing;
+    pushNow();
+  });
+  W.wallpaperRegisterMediaTimelineListener?.((e) => {
+    now.pos = (e.position || 0) * 1000; now.at = performance.now(); now.timeline = true;
+    const dur = (e.duration || 0) * 1000;
+    if (dur && Math.abs(dur - now.dur) > 1500) { now.dur = dur; }
+  });
+
+  applyBackground();
+  pushNow();
+  // pra testar fora do Wallpaper Engine
+  W.__cosmos = { onAudio, now, opts, pushNow, loadLyrics, drawArt, applyBackground, get lyrics() { return lyrics; } };
+})();
+</script>
+</body>
+</html>

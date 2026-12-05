@@ -237,6 +237,14 @@ export function initSettings(app) {
     saveSettings();
     renderSettings();
   });
+  $("#btnWeCosmos").addEventListener("click", async () => {
+    try {
+      await api.invoke("export_we_cosmos");
+      toast("Pasta aberta. No Wallpaper Engine: Abrir wallpaper → Abrir do arquivo → escolha o index.html dessa pasta. Ligue também a Integração de mídia nas configurações dele.", 10000);
+    } catch (err) {
+      toast(`Não deu pra exportar: ${err}`, 5000);
+    }
+  });
   $("#segWallHud").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-v]");
     if (!b) return;

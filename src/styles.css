@@ -901,6 +901,8 @@ body.clip-on #bgClip { opacity: 1; }
 body.clip-on .bg-art { opacity: 0 !important; }
 body.clip-on .bg-shade { background: radial-gradient(120% 90% at 70% 40%, rgba(4,8,20,.15) 30%, rgba(4,8,20,.65) 100%), linear-gradient(90deg, rgba(4,8,20,.6), transparent 50%); }
 .lib-tile.builtin-clip { background: linear-gradient(135deg, #1a1a2e, #3a0ca3 60%, #f72585); }
+.lib-tile.builtin-windows { background: linear-gradient(160deg, #0a3d91, #1f7ae0 55%, #8fd3ff); }
+.lib-tile.builtin-windows::before { content: "⊞"; position: absolute; top: 6px; right: 9px; font-size: 15px; opacity: .85; }
 .lib-tile.builtin-clip::before { content: "▶"; position: absolute; top: 8px; right: 10px; font-size: 13px; opacity: .85; }
 
 .wr-actions { display: flex; gap: 8px; }

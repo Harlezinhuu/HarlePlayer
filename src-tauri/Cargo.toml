@@ -1,6 +1,6 @@
 [package]
 name = "harle-player"
-version = "0.23.1"
+version = "0.24.0"
 description = "Player de música estético pro desktop — funciona com Spotify, YouTube Music, SoundCloud e Apple Music"
 authors = ["Harle"]
 license-file = "../LICENSE"
@@ -47,6 +47,7 @@ windows-sys = { version = "0.59", features = [
   "Win32_Security_Cryptography",
   "Win32_System_Pipes",
   "Win32_System_Power",
+  "Win32_System_Diagnostics_ToolHelp",
 ] }
 
 [profile.release]

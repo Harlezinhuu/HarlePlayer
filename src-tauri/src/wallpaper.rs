@@ -40,6 +40,40 @@ pub fn refresh_wallpaper() {
     imp::refresh_wallpaper();
 }
 
+/// Começo de arquivo de imagem que o navegador mostra (jpg, png, bmp, gif, webp)?
+pub fn looks_like_image(b: &[u8]) -> bool {
+    b.starts_with(&[0xFF, 0xD8, 0xFF])
+        || b.starts_with(b"\x89PNG")
+        || b.starts_with(b"BM")
+        || b.starts_with(b"GIF8")
+        || (b.len() > 12 && &b[..4] == b"RIFF" && &b[8..12] == b"WEBP")
+}
+
+/// Bytes da imagem do papel de parede atual do Windows. Só lê: não muda nada.
+/// Tenta o arquivo configurado; se não der (apresentação de slides, arquivo
+/// apagado), a cópia que o próprio Windows guarda (TranscodedWallpaper).
+pub fn windows_wallpaper_bytes() -> Result<Vec<u8>, String> {
+    let mut paths = Vec::new();
+    if let Some(p) = imp::current_wallpaper_path() {
+        paths.push(std::path::PathBuf::from(p));
+    }
+    if let Some(a) = std::env::var_os("APPDATA") {
+        paths.push(std::path::PathBuf::from(a).join("Microsoft").join("Windows").join("Themes").join("TranscodedWallpaper"));
+    }
+    for p in paths {
+        let Ok(meta) = std::fs::metadata(&p) else { continue };
+        if !meta.is_file() || meta.len() == 0 || meta.len() > 60 * 1024 * 1024 {
+            continue;
+        }
+        if let Ok(b) = std::fs::read(&p) {
+            if looks_like_image(&b) {
+                return Ok(b);
+            }
+        }
+    }
+    Err("Não achei a imagem do papel de parede do Windows".into())
+}
+
 
 #[cfg(windows)]
 mod imp {
@@ -140,6 +174,18 @@ mod imp {
         Ok(())
     }
 
+    pub fn current_wallpaper_path() -> Option<String> {
+        unsafe {
+            let mut buf = [0u16; 520];
+            if SystemParametersInfoW(SPI_GETDESKWALLPAPER, buf.len() as u32, buf.as_mut_ptr() as *mut c_void, 0) == 0 {
+                return None;
+            }
+            let n = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+            let s = String::from_utf16_lossy(&buf[..n]);
+            (!s.trim().is_empty()).then_some(s)
+        }
+    }
+
     pub fn refresh_wallpaper() {
         unsafe {
             let mut buf = [0u16; 520];
@@ -169,4 +215,7 @@ mod imp {
 
     pub fn refresh_wallpaper() {}
 
+    pub fn current_wallpaper_path() -> Option<String> {
+        None
+    }
 }

@@ -42,10 +42,45 @@ fn game_mode() -> bool {
     gamemode::active()
 }
 
-/// Estado da tela pras janelas que abrem depois: (jogo, área de trabalho coberta, bateria).
+/// Estado da tela pras janelas que abrem depois:
+/// (jogo, área de trabalho coberta, bateria, Wallpaper Engine/Lively aberto).
 #[tauri::command]
-fn desktop_state() -> (bool, bool, bool) {
+fn desktop_state() -> (bool, bool, bool, bool) {
     gamemode::state()
+}
+
+/// A imagem do papel de parede atual do Windows (fundo da Cosmos na área de trabalho).
+#[tauri::command]
+async fn windows_wallpaper() -> Result<tauri::ipc::Response, String> {
+    let bytes = tauri::async_runtime::spawn_blocking(wallpaper::windows_wallpaper_bytes)
+        .await
+        .map_err(|e| e.to_string())??;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// Grava a Cosmos pro Wallpaper Engine numa pasta em Documentos e abre a pasta.
+#[tauri::command]
+fn export_we_cosmos(app: AppHandle) -> Result<String, String> {
+    let dir = app
+        .path()
+        .document_dir()
+        .map_err(|e| e.to_string())?
+        .join("Harle Player")
+        .join("Cosmos para Wallpaper Engine");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    for (name, bytes) in [
+        ("index.html", include_bytes!("../../wallpaper-engine/cosmos/index.html").as_slice()),
+        ("project.json", include_bytes!("../../wallpaper-engine/cosmos/project.json").as_slice()),
+        ("preview.jpg", include_bytes!("../../wallpaper-engine/cosmos/preview.jpg").as_slice()),
+    ] {
+        std::fs::write(dir.join(name), bytes).map_err(|e| e.to_string())?;
+    }
+    #[cfg(windows)]
+    {
+        // pasta fixa nossa (não vem de fora): só abre no Explorer
+        let _ = std::process::Command::new("explorer").arg(&dir).spawn();
+    }
+    Ok(dir.to_string_lossy().into_owned())
 }
 
 #[tauri::command]
@@ -624,6 +659,8 @@ fn main() {
             get_media,
             game_mode,
             desktop_state,
+            windows_wallpaper,
+            export_we_cosmos,
             visualizer_spectrum,
             launcher_toggle,
             media_internal,

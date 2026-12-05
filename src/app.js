@@ -496,6 +496,7 @@ const BUILTINS = [
   { id: "builtin:aurora", name: "Aurora", builtin: "aurora" },
   { id: "builtin:cover", name: "Capa da música", builtin: "cover" },
   { id: "builtin:clip", name: "Clipe da música", builtin: "clip" },
+  { id: "builtin:windows", name: "Papel de parede do Windows", builtin: "windows" },
 ];
 let library = [];
 
@@ -693,6 +694,16 @@ async function applyBackground() {
   }
   if (mode !== "custom" || !rec) return;
   if (rec.builtin === "aurora") return startAurora();
+  if (rec.builtin === "windows") {
+    // a imagem que já está no fundo do Windows (só lida, nada muda nele)
+    try {
+      const buf = await api.invoke("windows_wallpaper");
+      if (!buf || !(buf.byteLength || buf.length)) throw 0;
+      rec = { blob: new Blob([buf instanceof ArrayBuffer ? buf : new Uint8Array(buf)]), type: "image/*" };
+    } catch {
+      return startAurora(); // não achou: Aurora no lugar
+    }
+  }
 
   bgObjectUrl = URL.createObjectURL(rec.blob);
   if ((rec.type || "").startsWith("video/")) {
@@ -1446,6 +1457,7 @@ function applyFx() {
 // ===================================================================
 let gameNow = false;
 let coveredNow = false; // área de trabalho escondida atrás de uma janela maximizada
+let otherWallNow = false; // Wallpaper Engine ou Lively aberto
 let batteryNow = false;
 function setPaused(on) {
   if (paused === on) return;
@@ -1490,9 +1502,16 @@ api.listen("power-battery", (on) => {
   batteryNow = !!on;
   applyFx();
 });
+api.listen("other-wallpaper", (on) => {
+  const was = otherWallNow;
+  otherWallNow = !!on;
+  if (!IS_WALLPAPER && otherWallNow && !was && settings.wallpaperMode) {
+    toast("O Wallpaper Engine abriu: ele e o wallpaper do Harle disputam a área de trabalho. Dá pra usar a Cosmos dentro dele (Configurações → Visual).", 7000);
+  }
+});
 api.invoke("desktop_state").then((st) => {
   if (!Array.isArray(st)) return;
-  [gameNow, coveredNow, batteryNow] = st.map(Boolean);
+  [gameNow, coveredNow, batteryNow, otherWallNow] = st.map(Boolean);
   applyGameMode();
 }).catch(() => {});
 
@@ -1842,7 +1861,7 @@ $("#lnkGithub").addEventListener("click", (e) => {
   api.invoke("open_url", { url: "https://github.com/Harlezinhuu" }).catch(() => {});
 });
 
-function setWallpaperMode(on, fromTray = false) {
+function setWallpaperMode(on, fromTray = false, firstRun = false) {
   settings.wallpaperMode = on;
   saveSettings();
   settingsUi.renderSettings();
@@ -1850,7 +1869,12 @@ function setWallpaperMode(on, fromTray = false) {
   if (fromTray) return;
   api
     .invoke("set_wallpaper_mode", { enabled: on })
-    .then(() => on && toast("Wallpaper ligado — minimize as janelas pra ver 👀", 3200))
+    .then(() => {
+      if (!on) return;
+      if (firstRun) toast("A Cosmos agora aparece na área de trabalho quando você minimiza o app. Pra desligar: Configurações → Visual → Wallpaper animado.", 8000);
+      else if (otherWallNow) toast("O Wallpaper Engine está aberto: os dois disputam a área de trabalho. Dá pra usar a Cosmos dentro dele (Configurações → Visual).", 7000);
+      else toast("Wallpaper ligado — minimize as janelas pra ver 👀", 3200);
+    })
     .catch((err) => {
       settings.wallpaperMode = false;
       saveSettings();
@@ -2276,6 +2300,26 @@ if (!IS_WALLPAPER && settings.wallpaperMode) {
 }
 
 syncVisualizer();
+// Primeira vez com a Cosmos na área de trabalho: liga o wallpaper animado com o
+// próprio papel de parede do Windows de fundo (nada muda no Windows) e avisa.
+// Quem usa Wallpaper Engine/Lively não: os dois disputariam a mesma camada.
+if (!IS_WALLPAPER && !settings.wallOffered) {
+  setTimeout(async () => {
+    try {
+      const st = await api.invoke("desktop_state");
+      if (Array.isArray(st)) otherWallNow = !!st[3];
+    } catch {}
+    settings.wallOffered = true;
+    if (otherWallNow) {
+      saveSettings();
+      toast("Você usa o Wallpaper Engine: a Cosmos também existe como wallpaper dele (Configurações → Visual).", 8000);
+    } else if (!settings.wallpaperMode) {
+      // quem nunca escolheu (Aurora é o padrão) e não usa o wallpaper como fundo do player
+      if (settings.wallpaperId === "builtin:aurora" && settings.bg !== "custom") settings.wallpaperId = "builtin:windows";
+      setWallpaperMode(true, false, true);
+    } else saveSettings();
+  }, 4000);
+}
 if (!IS_WALLPAPER && settings.remote) remoteUi.setRemote(true, true);
 if (!IS_WALLPAPER && settings.hotkeys) desktop.setHotkeys(true, true);
 if (!IS_WALLPAPER) $("#swNotify").classList.toggle("on", settings.notify);

@@ -739,14 +739,29 @@ export function createPlayer({ api, onState, onQueue = () => {}, resolve = null,
   }
 
   // ---------- teclas de mídia / controle do Windows ----------
+  let sessionKey = "";
   function updateMediaSession() {
     if (!("mediaSession" in navigator) || !cur) return;
     try {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: cur.title,
-        artist: cur.artist,
-        artwork: cur.cover ? [{ src: cur.cover, sizes: "500x500" }] : [],
-      });
+      const key = `${cur.title}|${cur.artist}|${cur.cover}`;
+      if (key !== sessionKey) {
+        sessionKey = key;
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: cur.title,
+          artist: cur.artist,
+          artwork: cur.cover ? [{ src: cur.cover, sizes: "500x500" }] : [],
+        });
+      }
+      // posição pro Windows: o Wallpaper Engine (Cosmos) usa pra sincronizar a letra
+      const st = state();
+      navigator.mediaSession.playbackState = st.playing ? "playing" : "paused";
+      if (st.durationMs > 0) {
+        navigator.mediaSession.setPositionState({
+          duration: st.durationMs / 1000,
+          position: Math.min(st.positionMs, st.durationMs) / 1000,
+          playbackRate: 1,
+        });
+      }
     } catch {}
   }
   if ("mediaSession" in navigator) {

@@ -13,15 +13,64 @@ static ACTIVE: AtomicBool = AtomicBool::new(false);
 static COVERED: AtomicBool = AtomicBool::new(false);
 /// Notebook fora da tomada?
 static BATTERY: AtomicBool = AtomicBool::new(false);
+/// Wallpaper Engine (ou Lively) aberto? Os dois usam a mesma camada atrás dos
+/// ícones que o nosso wallpaper: com eles abertos, o Harle não liga o dele sozinho.
+static OTHER_WALL: AtomicBool = AtomicBool::new(false);
 
 /// Tem jogo em tela cheia agora?
 pub fn active() -> bool {
     ACTIVE.load(Ordering::Relaxed)
 }
 
-/// (jogo em tela cheia, área de trabalho coberta, na bateria)
-pub fn state() -> (bool, bool, bool) {
-    (ACTIVE.load(Ordering::Relaxed), COVERED.load(Ordering::Relaxed), BATTERY.load(Ordering::Relaxed))
+/// (jogo em tela cheia, área de trabalho coberta, na bateria, Wallpaper Engine/Lively aberto)
+pub fn state() -> (bool, bool, bool, bool) {
+    (
+        ACTIVE.load(Ordering::Relaxed),
+        COVERED.load(Ordering::Relaxed),
+        BATTERY.load(Ordering::Relaxed),
+        OTHER_WALL.load(Ordering::Relaxed),
+    )
+}
+
+/// Executável de outro app de wallpaper animado?
+pub fn is_other_wallpaper_exe(name: &str) -> bool {
+    matches!(name.to_ascii_lowercase().as_str(), "wallpaper32.exe" | "wallpaper64.exe" | "lively.exe")
+}
+
+#[cfg(windows)]
+fn other_wallpaper_running() -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
+    };
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap == INVALID_HANDLE_VALUE || snap.is_null() {
+            return false;
+        }
+        let mut e: PROCESSENTRY32W = std::mem::zeroed();
+        e.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        let mut found = false;
+        if Process32FirstW(snap, &mut e) != 0 {
+            loop {
+                let n = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(e.szExeFile.len());
+                if is_other_wallpaper_exe(&String::from_utf16_lossy(&e.szExeFile[..n])) {
+                    found = true;
+                    break;
+                }
+                if Process32NextW(snap, &mut e) == 0 {
+                    break;
+                }
+            }
+        }
+        CloseHandle(snap);
+        found
+    }
+}
+
+#[cfg(not(windows))]
+fn other_wallpaper_running() -> bool {
+    false
 }
 
 /// Janela maximizada cobre a área útil (o Windows deixa ~8 px pra fora em cada lado).
@@ -145,12 +194,17 @@ pub fn start(app: AppHandle) {
                     let _ = app.emit("desktop-covered", now.1);
                 }
             }
-            // bateria muda devagar: confere a cada ~15 s
+            // bateria e outros apps de wallpaper mudam devagar: confere a cada ~15 s
             if tick % 10 == 0 {
                 let b = on_battery();
                 if b != BATTERY.load(Ordering::Relaxed) {
                     BATTERY.store(b, Ordering::Relaxed);
                     let _ = app.emit("power-battery", b);
+                }
+                let w = other_wallpaper_running();
+                if w != OTHER_WALL.load(Ordering::Relaxed) {
+                    OTHER_WALL.store(w, Ordering::Relaxed);
+                    let _ = app.emit("other-wallpaper", w);
                 }
             }
             tick = tick.wrapping_add(1);
@@ -172,6 +226,15 @@ mod tests {
         let segundo = (1920, 0, 4480, 1440);
         assert!(covers((1920, 0, 4480, 1440), segundo));
         assert!(!covers((0, 0, 1920, 1080), segundo));
+    }
+
+    #[test]
+    fn reconhece_wallpaper_engine_e_lively() {
+        assert!(is_other_wallpaper_exe("wallpaper64.exe"));
+        assert!(is_other_wallpaper_exe("Wallpaper32.EXE"));
+        assert!(is_other_wallpaper_exe("Lively.exe"));
+        assert!(!is_other_wallpaper_exe("harle-player.exe"));
+        assert!(!is_other_wallpaper_exe("wallpaper.exe"));
     }
 
     #[test]

@@ -205,6 +205,8 @@ export function createDemoApi() {
           return { name, avatar: TRACKS[2].thumb, url: `https://soundcloud.com/${name}`, likesUrl: `https://soundcloud.com/${name}/likes`, likesCount: 6, playlists: DEMO_SC_PLAYLISTS };
         }
         case "yt_status": return { available: true, loggedIn: demoYt.logged };
+        // (jogo, área coberta, bateria, Wallpaper Engine aberto) — ?we no endereço simula o Wallpaper Engine
+        case "desktop_state": return [false, false, false, /[?&]we\b/.test(location.search)];
         case "yt_login_start":
           demoYt.polls = 0;
           return { userCode: "HJKW-PQRT", verificationUrl: "https://www.google.com/device", expiresIn: 1800, interval: 5 };
