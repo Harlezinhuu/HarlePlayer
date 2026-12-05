@@ -30,6 +30,7 @@ export function initSettings(app) {
       studio: "Capa grande e a letra inteira rolando ao lado.",
       minimal: "Só o relógio e um cartão. Leve o mouse pra baixo (barra) ou pra esquerda (fila).",
       orbit: "Capa redonda no centro, anel que pulsa no grave e a música dando a volta como uma órbita.",
+      cosmos: "A capa vira um planeta com o espectro do som em volta e a letra palavra por palavra. Com o fundo transparente e tela cheia, fica parecendo um widget na área de trabalho.",
     }[settings.hud || "classic"] || "";
     document.querySelectorAll("#segWallHud button").forEach((b) => b.classList.toggle("sel", b.dataset.v === (settings.wallHud === "classic" ? "classic" : "cosmos")));
     app.applyHud?.();

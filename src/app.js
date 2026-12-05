@@ -122,7 +122,7 @@ const DEFAULTS = {
   clockStyle: "solid", // solid | thin | outline | tall
   edgeGlow: true, // brilho nas bordas da tela
   glass: "leve", // vidro dos painéis: leve | forte | off
-  hud: "classic", // tela do app: classic | vinyl | studio | minimal | orbit
+  hud: "classic", // tela do app: classic | vinyl | studio | minimal | orbit | cosmos
   wallHud: "cosmos", // área de trabalho (wallpaper animado): cosmos | classic
   wallpaperMode: false, // wallpaper animado atrás dos ícones
   wallpaperId: "builtin:aurora",
@@ -134,8 +134,6 @@ const DEFAULTS = {
 };
 const settings = { ...DEFAULTS, ...store.get("hp.settings", {}) };
 delete settings.widget; // opção antiga
-// 0.22: a Cosmos virou o visual da área de trabalho; a tela do app volta pra HUD dela
-if (settings.hud === "cosmos") settings.hud = "classic";
 const saveSettings = () => store.set("hp.settings", settings);
 // 0.11.1: abaixar no Discord virou opcional (vinha ligado e somava com o do Windows/Discord)
 if (!settings.duckOptIn && !IS_WALLPAPER) {
