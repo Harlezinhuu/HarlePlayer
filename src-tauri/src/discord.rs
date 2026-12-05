@@ -229,15 +229,9 @@ impl Pipe for std::fs::File {
 #[cfg(unix)]
 impl Pipe for std::os::unix::net::UnixStream {
     fn available(&mut self) -> io::Result<usize> {
-        self.set_nonblocking(true)?;
-        let mut b = [0u8; 1];
-        let r = self.peek(&mut b);
-        self.set_nonblocking(false)?;
-        match r {
-            Ok(n) => Ok(n),
-            Err(e) if e.kind() == io::ErrorKind::WouldBlock => Ok(0),
-            Err(e) => Err(e),
-        }
+        // o app só sai pro Windows; aqui é só pra compilar/testar no Linux
+        // (UnixStream::peek ainda é instável no Rust)
+        Ok(0)
     }
 }
 

@@ -34,7 +34,9 @@ Funciona com Spotify, YouTube Music, SoundCloud, Apple Music, Deezer e o que mai
 - **Importar playlist pelo link** (ou colando o link na busca): **Spotify**, **SoundCloud** e **YouTube / YouTube Music**, sem login. As do Spotify abrem no app do Spotify com um clique, então **contam pro Wrapped**. As do SoundCloud e do YouTube tocam aqui dentro.
 - **Equalizador de 10 faixas** no player interno, com presets (Grave+, Vocal, Rock, Eletrônica…) ou do seu jeito.
 - **Modo jogo**: com um jogo em tela cheia na frente (ou em janela sem bordas, como o Valorant), o app para todo o visual pra não roubar FPS; a música continua tocando.
-- **4 estilos de tela (HUD)**: *Clássica* (carrossel de capas), *Vinil* (disco girando com a capa no meio e a agulha que levanta ao pausar), *Estúdio* (capa grande e a letra inteira rolando ao lado) e *Minimal* (só relógio e um cartão; fila e barra aparecem com o mouse perto).
+- **Busca que acha unreleased e leaks**: junta o YouTube Music com o YouTube normal (onde os fãs postam as inéditas), limpa os títulos ("Artista - Música (Unreleased) [Prod. X]" vira só a música) e marca cada uma com **Unreleased**, **Leak** ou **Snippet**. A página do artista tem uma aba só pra isso.
+- **Timer pra dormir**: 15, 30 ou 60 min, ou no fim da música; o volume vai baixando devagar antes de pausar.
+- **5 estilos de tela (HUD)**: *Órbita* (capa redonda com um anel que pulsa no grave e a música dando a volta como uma órbita), *Clássica* (carrossel de capas), *Vinil* (disco girando com a capa no meio e a agulha que levanta ao pausar), *Estúdio* (capa grande e a letra inteira rolando ao lado) e *Minimal* (só relógio e um cartão; fila e barra aparecem com o mouse perto).
 - **Página do artista**: clicar num artista na busca abre foto, resumo, *Tocar*, *Aleatório* e as músicas mais tocadas.
 - **Rápido pra tocar**: a próxima música do SoundCloud já vem baixando enquanto a atual toca (pular é instantâneo), os pedaços do áudio baixam em paralelo e o player do YouTube já fica pronto ao abrir o app.
 - **Brilho nas bordas da tela** na cor do fundo, pulsando no grave, e relógio **Alto** (fino, com degradê).

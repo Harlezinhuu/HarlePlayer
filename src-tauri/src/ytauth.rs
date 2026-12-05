@@ -365,6 +365,7 @@ fn video_track(id: &str, title: &str, channel: &str, cover: Option<String>, dur:
         url: format!("https://music.youtube.com/watch?v={id}"),
         duration_ms: dur,
         rank: 1,
+        tag: None,
     }
 }
 

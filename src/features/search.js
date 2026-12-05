@@ -136,7 +136,7 @@ export function initSearch(app) {
           return `<div class="fl-row${now ? " now" : ""}" data-fi="${i}">
             <span class="fl-n">${now ? `<span class="eq"><i></i><i></i><i></i></span>` : i + 1}</span>
             ${t.cover ? `<img class="fl-cover" src="${esc(t.cover)}" alt="" loading="lazy" draggable="false">` : `<div class="fl-cover"></div>`}
-            <div class="fl-text"><b>${esc(t.title)}</b><span>${esc(t.artist || "—")}</span></div>
+            <div class="fl-text"><b>${app.tagBadge(t)}${esc(t.title)}</b><span>${esc(t.artist || "—")}</span></div>
             <span class="fl-dur">${t.durationMs ? fmt(t.durationMs) : ""}</span>
             <button class="fl-more" data-fmore="${i}" title="Fila e playlists">${ICON.more}</button>
           </div>`;

@@ -298,7 +298,12 @@ async function findYoutubeAlternate(t) {
 
 function toTrack(t, service) {
   const url = service === "youtube" && t.url ? t.url.replace("://music.youtube.com/", "://www.youtube.com/") : t.url;
-  return { title: t.title, artist: t.artist || "", cover: t.cover || null, url, service, durationMs: t.durationMs || 0 };
+  return { title: t.title, artist: t.artist || "", cover: t.cover || null, url, service, durationMs: t.durationMs || 0, ...(t.tag ? { tag: t.tag } : {}) };
+}
+
+/** Etiqueta "Unreleased" / "Leak" / "Snippet" (vídeos de fã do YouTube). */
+function tagBadge(t) {
+  return t?.tag ? `<em class="tag-badge tag-${esc(t.tag.toLowerCase())}">${esc(t.tag)}</em>` : "";
 }
 
 /** Procura no serviço escolhido e toca o primeiro resultado (sem abrir navegador). */
@@ -816,6 +821,9 @@ function queueItemHtml(item, now, extra = "") {
 // (media, local… mudam o tempo todo); os setters deixam elas atualizarem.
 // ===================================================================
 const app = {
+  get sleepLabel() { return sleepLabel; },
+  get cycleSleep() { return cycleSleep; },
+  get tagBadge() { return tagBadge; },
   get $() { return $; },
   get $$() { return $$; },
   get BUILTINS() { return BUILTINS; },
@@ -1095,6 +1103,73 @@ function setRepeatMode(r) {
   toast(r === "all" ? (m.local ? "Repetir a fila" : "Repetir a playlist") : r === "one" ? "Repetir esta música" : "Repetir desligado");
 }
 const nextRepeat = (r) => (r === "off" ? "all" : r === "all" ? "one" : "off");
+
+// ===================================================================
+// Timer pra dormir: 15/30/60 min ou "no fim desta música". No final o volume
+// vai baixando por ~10 s e a música pausa (o volume escolhido não muda).
+// ===================================================================
+const SLEEP_STEPS = [0, 15, 30, 60, "end"];
+let sleep = { mode: 0, until: 0, key: null, timer: 0, fading: false };
+function sleepLabel() {
+  if (!sleep.mode) return "";
+  if (sleep.mode === "end") return "fim";
+  return `${Math.max(1, Math.ceil((sleep.until - Date.now()) / 60000))}m`;
+}
+function stopSleep(silent) {
+  clearInterval(sleep.timer);
+  if (sleep.fading) player?.setFade?.(1);
+  sleep = { mode: 0, until: 0, key: null, timer: 0, fading: false };
+  if (!silent) toast("Timer pra dormir desligado");
+}
+function sleepNow() {
+  // a próxima pode ainda estar carregando: espera ela começar (em silêncio) e pausa
+  if (!media.playing) {
+    if (!sleep.waitSince) {
+      sleep.waitSince = Date.now();
+      if (player?.active && local) player.setFade(0);
+    }
+    if (Date.now() - sleep.waitSince < 15000) return;
+  }
+  const wasLocal = !!(player?.active && local);
+  if (media.playing) control("toggle");
+  stopSleep(true);
+  if (wasLocal) setTimeout(() => player?.setFade?.(1), 600);
+  toast("Boa noite 🌙 — a música pausou", 5000);
+  libraryUi?.renderQueue?.(true);
+}
+function sleepTick() {
+  if (!sleep.mode) return;
+  const pos = positionNow();
+  let left; // ms até pausar
+  if (sleep.waitSince) return sleepNow();
+  if (sleep.mode === "end") {
+    if (keyOf(media) !== sleep.key) return sleepNow(); // a música acabou e trocou
+    left = media.durationMs ? media.durationMs - pos : Infinity;
+  } else left = sleep.until - Date.now();
+  if (left <= 0) return sleepNow();
+  const lbl = sleepLabel();
+  if (lbl !== sleep.lastLabel) {
+    sleep.lastLabel = lbl;
+    libraryUi?.renderQueue?.(true); // "29m" → "28m" no botão da fila
+  }
+  // últimos 10 s: baixa devagar (só no player interno)
+  if (left < 10000 && player?.active && local) {
+    sleep.fading = true;
+    player.setFade(Math.max(0, left / 10000));
+  }
+}
+function cycleSleep() {
+  const i = SLEEP_STEPS.indexOf(sleep.mode);
+  const mode = SLEEP_STEPS[(i + 1) % SLEEP_STEPS.length];
+  stopSleep(true);
+  if (!mode) return toast("Timer pra dormir desligado");
+  if (mode === "end" && !keyOf(media)) return toast("Nada tocando pra esperar o fim");
+  sleep.mode = mode;
+  sleep.until = mode === "end" ? 0 : Date.now() + mode * 60000;
+  sleep.key = keyOf(media);
+  sleep.timer = setInterval(sleepTick, 500);
+  toast(mode === "end" ? "Pausa no fim desta música 🌙" : `Pausa em ${mode} minutos 🌙`);
+}
 $("#btnShuffle").addEventListener("click", () => setShuffleMode(!playModes().shuffle));
 $("#btnRepeat").addEventListener("click", () => setRepeatMode(nextRepeat(playModes().repeat)));
 
@@ -1383,7 +1458,7 @@ function frame(t) {
   const sx = `scaleX(${Math.min(1, Math.max(0, pct / 100)).toFixed(4)})`;
   $("#progressFill").style.transform = sx;
   $("#ncFill").style.transform = sx;
-  app.hudTick?.(pos, media.durationMs, lyrics, keyOf(media));
+  app.hudTick?.(pos, media.durationMs, lyrics, keyOf(media), beat);
   const sec = Math.floor(pos / 1000);
   if (sec !== lastSec) {
     lastSec = sec;
@@ -1503,7 +1578,7 @@ async function runSearch(q) {
     ? tracks
         .map(
           (t, i) =>
-            `<div class="res-tile" data-t="${i}" title="Tocar">${t.cover ? `<img src="${esc(t.cover)}" alt="" loading="lazy" draggable="false">` : `<div class="sk"></div>`}<button class="tile-more" data-more="${i}" title="Fila e playlists">${libraryUi.ICON.more}</button><b>${esc(t.title)}</b><span>${esc(t.artist)}${t.durationMs ? ` · ${fmt(t.durationMs)}` : ""}</span></div>`,
+            `<div class="res-tile" data-t="${i}" title="Tocar">${t.cover ? `<img src="${esc(t.cover)}" alt="" loading="lazy" draggable="false">` : `<div class="sk"></div>`}<button class="tile-more" data-more="${i}" title="Fila e playlists">${libraryUi.ICON.more}</button><b>${tagBadge(t)}${esc(t.title)}</b><span>${esc(t.artist)}${t.durationMs ? ` · ${fmt(t.durationMs)}` : ""}</span></div>`,
         )
         .join("")
     : `<div class="res-empty">Nada encontrado. Enter abre a busca direto no ${svcName}.</div>`;

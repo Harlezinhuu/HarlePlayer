@@ -25,6 +25,7 @@ export function initSettings(app) {
       vinyl: "Disco girando com a capa no meio; a agulha levanta quando pausa.",
       studio: "Capa grande e a letra inteira rolando ao lado.",
       minimal: "Só o relógio e um cartão. Leve o mouse pra baixo (barra) ou pra esquerda (fila).",
+      orbit: "Capa redonda no centro, anel que pulsa no grave e a música dando a volta como uma órbita.",
     }[settings.hud || "classic"];
     app.applyHud?.();
     document.querySelectorAll("#segClock button").forEach((b) => b.classList.toggle("sel", b.dataset.v === settings.clockStyle));

@@ -36,7 +36,9 @@ Works with Spotify, YouTube Music, SoundCloud, Apple Music, Deezer and anything 
 - **Import a playlist by link** (or by pasting the link into search): **Spotify**, **SoundCloud** and **YouTube / YouTube Music**, no login. Spotify playlists open in the Spotify app with one click, so they **count toward Wrapped**. SoundCloud and YouTube ones play right here.
 - **10-band equalizer** on the built-in player, with presets (Bass+, Vocal, Rock, Electronic…) or your own.
 - **Game mode**: while a fullscreen (or borderless) game is in front, the app stops every visual so it doesn't steal FPS; the music keeps playing.
-- **4 screen styles (HUD)**: *Classic* (cover carousel), *Vinyl* (spinning record with the cover in the middle and a tonearm that lifts on pause), *Studio* (big cover with the full lyrics scrolling beside it) and *Minimal* (just the clock and a card; queue and bar slide in when the mouse gets close).
+- **Search that finds unreleased songs and leaks**: combines YouTube Music with regular YouTube (where fans post them), cleans up titles and tags each result as **Unreleased**, **Leak** or **Snippet**. The artist page has a tab just for that.
+- **Sleep timer**: 15, 30 or 60 min, or at the end of the song; the volume fades out before pausing.
+- **5 screen styles (HUD)**: *Orbit* (round cover with a ring that pulses with the bass and the song circling like an orbit), *Classic* (cover carousel), *Vinyl* (spinning record with the cover in the middle and a tonearm that lifts on pause), *Studio* (big cover with the full lyrics scrolling beside it) and *Minimal* (just the clock and a card; queue and bar slide in when the mouse gets close).
 - **Artist page**: clicking an artist in search opens a photo, bio, *Play*, *Shuffle* and their top songs.
 - **Fast to play**: the next SoundCloud song downloads while the current one plays (skipping is instant), audio chunks download in parallel and the YouTube player is ready as soon as the app opens.
 - **Screen-edge glow** in the background's colors, pulsing with the bass, and a **Tall** clock style (thin, gradient).

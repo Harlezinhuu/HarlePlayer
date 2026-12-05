@@ -144,6 +144,7 @@ export function createPlayer({ api, onState, onQueue = () => {}, resolve = null,
   let loudness = "normal";
   let comp = null, makeup = null, limiter = null;
   let duck = 1; // abaixado (Discord falando, DJ) — 1 = normal
+  let fade = 1; // timer pra dormir: vai abaixando até 0 — 1 = normal
   // karaokê: caminho "seco" (música normal) e caminho sem a voz do centro
   let dryGain = null, kGain = null;
   let karaoke = false, voiceKeep = 0;
@@ -290,14 +291,14 @@ export function createPlayer({ api, onState, onQueue = () => {}, resolve = null,
     if (actx) {
       filters.forEach((f, i) => (f.gain.value = eqOn ? eqGains[i] || 0 : 0));
       audio.volume = 1;
-      const target = volume * volume * duck * (eqOn ? eqPreamp(eqGains) : 1);
+      const target = volume * volume * duck * fade * (eqOn ? eqPreamp(eqGains) : 1);
       gainNode.gain.setTargetAtTime(target, actx.currentTime, 0.06); // sem estalo
       dryGain.gain.value = karaoke ? voiceKeep : 1;
       kGain.gain.value = karaoke ? 1 - voiceKeep : 0;
     } else {
-      audio.volume = volume * volume * duck;
+      audio.volume = volume * volume * duck * fade;
     }
-    try { yt?.setVolume?.(Math.round(volume * volume * duck * 100)); } catch {}
+    try { yt?.setVolume?.(Math.round(volume * volume * duck * fade * 100)); } catch {}
   }
 
   // ---------- <audio> (SoundCloud) ----------
@@ -322,10 +323,18 @@ export function createPlayer({ api, onState, onQueue = () => {}, resolve = null,
     }
     return api.invoke(cmd, { url });
   }
-  function prefetchNext(my) {
+  async function prefetchNext(my) {
     if (my !== seq) return;
     const n = Q.nextIndex(q(), repeat, true);
-    const t = n >= 0 && n !== index ? queue[n] : null;
+    let t = n >= 0 && n !== index ? queue[n] : null;
+    // música só com nome (playlist importada do Spotify etc.): acha o link já
+    if (t && !t.url && resolve) {
+      const found = await resolve(t).catch(() => null);
+      if (my !== seq || queue[n]?.qid !== t.qid || !found?.url) return;
+      queue[n] = { ...t, ...found, qid: t.qid, user: t.user };
+      t = queue[n];
+      onQueue(queueInfo());
+    }
     if (t?.service !== "soundcloud" || !t.url) return;
     const key = `soundcloud_audio|${t.url}`;
     if (prefetched.has(key)) return;
@@ -364,7 +373,7 @@ export function createPlayer({ api, onState, onQueue = () => {}, resolve = null,
   function ytEvents(resolve) {
     return {
       onReady: () => {
-        yt.setVolume?.(Math.round(volume * volume * duck * 100));
+        yt.setVolume?.(Math.round(volume * volume * duck * fade * 100));
         resolve();
       },
       onStateChange: (e) => {
@@ -771,6 +780,11 @@ export function createPlayer({ api, onState, onQueue = () => {}, resolve = null,
     duck = Math.min(1, Math.max(0, f));
     applyEq();
   }
+  /** Volume extra (0–1) pra baixar devagar (timer pra dormir), sem mexer no volume escolhido. */
+  function setFade(f) {
+    fade = Math.min(1, Math.max(0, f));
+    applyEq();
+  }
 
   /** Karaokê: tira a voz. keep = quanto da voz original fica (0–1). */
   async function setKaraoke(on, keep = voiceKeep) {
@@ -789,5 +803,5 @@ export function createPlayer({ api, onState, onQueue = () => {}, resolve = null,
     return actx ? { ctx: actx, out: gainNode, engine } : null;
   }
 
-  return { playQueue, queue: queueApi, setVolume, setEq, setLoudness, setDuck, setKaraoke, audioGraph, toggle, next: () => next(), prev, seek, stop, state, get active() { return !!cur; } };
+  return { playQueue, queue: queueApi, setVolume, setEq, setLoudness, setDuck, setFade, setKaraoke, audioGraph, toggle, next: () => next(), prev, seek, stop, state, get active() { return !!cur; } };
 }

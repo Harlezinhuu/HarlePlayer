@@ -154,9 +154,10 @@ export function createDemoApi() {
               artists: [],
             };
           }
+          const leakQ = /unreleased|leak|snippet/i.test(args.query || "");
           return {
             source: args.service,
-            tracks: [...TRACKS, ...TRACKS].map((t) => ({ title: `${t.title} (remix)`, artist: t.artist, cover: t.thumb, url: args.service === "ytmusic" ? "https://music.youtube.com/" : "https://soundcloud.com/", durationMs: t.durationMs })),
+            tracks: [...TRACKS, ...TRACKS].map((t, i) => ({ title: `${t.title} (remix)`, artist: t.artist, cover: t.thumb, url: args.service === "ytmusic" ? "https://music.youtube.com/" : "https://soundcloud.com/", durationMs: t.durationMs, ...(leakQ ? { tag: ["Unreleased", "Leak", "Snippet"][i % 3] } : {}) })),
             artists: TRACKS.map((t) => ({ name: t.artist, picture: t.thumb, url: "https://soundcloud.com/" })),
           };
         }
@@ -170,7 +171,10 @@ export function createDemoApi() {
               next: page < 2 ? String(page + 1) : null,
             };
           }
-          const mk = (k) => TRACKS.map((t, i) => ({ title: `${t.title} ${page * TRACKS.length + i + 1}`, artist: t.artist, cover: t.thumb, url: `https://soundcloud.com/demo/${k}-${page}-${i}`, durationMs: t.durationMs }));
+          // busca de leaks: vídeos de fã com etiqueta (como a busca real do YouTube devolve)
+          const leaky = /unreleased|leak|snippet/i.test(args.query || "");
+          const TAGS = ["Unreleased", "Leak", "Snippet", "Unreleased"];
+          const mk = (k) => TRACKS.map((t, i) => ({ title: `${t.title} ${page * TRACKS.length + i + 1}`, artist: leaky ? (args.query.replace(/unreleased|leak|snippet/gi, "").trim() || t.artist) : t.artist, cover: t.thumb, url: `https://soundcloud.com/demo/${k}-${page}-${i}`, durationMs: t.durationMs, ...(leaky || i % 3 === 1 ? { tag: TAGS[i % 4] } : {}) }));
           return {
             source: args.service,
             tracks: args.kind === "artists" ? [] : [...mk("a"), ...mk("b"), ...mk("c")],
@@ -248,7 +252,7 @@ export function createDemoApi() {
           await new Promise((r) => setTimeout(r, 500));
           const bm = /beat-(\d+)/.exec(args.url || "");
           if (bm) return beatWav(+bm[1]);
-          return toneWav(6);
+          return toneWav(45); // dura o bastante pra não trocar de música toda hora no demo
         }
         case "discord_set":
           window.__lastPresence = args.presence;

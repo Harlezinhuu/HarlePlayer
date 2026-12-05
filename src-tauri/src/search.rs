@@ -35,7 +35,7 @@ pub struct Album {
     pub count: Option<i64>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Track {
     pub title: String,
@@ -47,6 +47,9 @@ pub struct Track {
     /// ordem: 0 = melhor resultado, 1 = música, 2 = vídeo
     #[serde(skip)]
     pub(crate) rank: u8,
+    /// "Unreleased" | "Leak" | "Snippet" (vídeos de fã no YouTube)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tag: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -77,6 +80,22 @@ pub fn search_page(service: &str, query: &str, kind: &str, cursor: Option<&str>)
     }
     match service {
         "soundcloud" => soundcloud::page(q, kind, cursor),
+        // 1ª página de músicas: também com os vídeos do YouTube (leaks/unreleased)
+        "ytmusic" if cursor.is_none() && kind == "tracks" => {
+            let (music, videos) = std::thread::scope(|sc| {
+                let v = sc.spawn(|| youtube::search(q));
+                (ytmusic::page(q, kind, cursor), v.join().unwrap_or_else(|_| Err(String::new())))
+            });
+            match (music, videos) {
+                (Ok(mut m), Ok(v)) => {
+                    m.tracks = merge_tracks(q, std::mem::take(&mut m.tracks), v, 40);
+                    Ok(m)
+                }
+                (Ok(m), Err(_)) => Ok(m),
+                (Err(_), Ok(v)) => Ok(SearchPage { source: "ytmusic".into(), tracks: merge_tracks(q, vec![], v, 40), ..Default::default() }),
+                (Err(e), Err(_)) => Err(e),
+            }
+        }
         "ytmusic" => ytmusic::page(q, kind, cursor),
         other => Err(format!("Busca não disponível para {other}")),
     }
@@ -208,6 +227,7 @@ pub fn track_from_link(url: &str) -> Result<LinkedTrack, String> {
                 url: watch,
                 duration_ms: None,
                 rank: 1,
+                tag: None,
             },
         });
     }
@@ -300,6 +320,7 @@ mod spotify {
                     url: format!("https://open.spotify.com/track/{tid}"),
                     duration_ms: t["duration"].as_i64(),
                     rank: 1,
+                    tag: None,
                 })
             })
             .collect();
@@ -324,9 +345,104 @@ pub fn search(service: &str, query: &str) -> Result<SearchResult, String> {
     }
     match service {
         "soundcloud" => soundcloud::search(q),
-        "ytmusic" => ytmusic::search(q),
+        "ytmusic" => search_youtube_both(q),
         other => Err(format!("Busca não disponível para {other}")),
     }
+}
+
+/// YouTube Music + YouTube normal ao mesmo tempo. Unreleased, leaks e snippets
+/// quase nunca estão no YouTube Music (são vídeos de fã): sem o YouTube normal
+/// a busca não achava. Se um dos dois falhar, fica com o outro.
+fn search_youtube_both(q: &str) -> Result<SearchResult, String> {
+    let (music, videos) = std::thread::scope(|sc| {
+        let v = sc.spawn(|| youtube::search(q));
+        let m = ytmusic::search(q);
+        (m, v.join().unwrap_or_else(|_| Err("busca do YouTube travou".into())))
+    });
+    match (music, videos) {
+        (Ok(mut m), Ok(v)) => {
+            m.tracks = merge_tracks(q, std::mem::take(&mut m.tracks), v, 24);
+            Ok(m)
+        }
+        (Ok(m), Err(_)) => Ok(m),
+        (Err(_), Ok(v)) => Ok(SearchResult { source: "ytmusic".into(), tracks: merge_tracks(q, vec![], v, 24), ..Default::default() }),
+        (Err(e), Err(_)) => Err(e),
+    }
+}
+
+/// A busca pede coisa de fã? (aí os vídeos do YouTube vêm primeiro)
+pub fn wants_leaks(q: &str) -> bool {
+    let q = q.to_lowercase();
+    ["unreleased", "unrel", "leak", "snippet", "cdq", " og", "og ", "demo", "rare", "v1", "v2", "prod", "inédit", "vazad", "early version", "alt version"]
+        .iter()
+        .any(|k| q.contains(k))
+}
+
+fn norm_words(s: &str) -> Vec<String> {
+    s.to_lowercase()
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
+        .collect::<String>()
+        .split_whitespace()
+        .filter(|w| !matches!(*w, "the" | "a" | "o" | "de" | "feat" | "ft" | "prod" | "by" | "unreleased" | "leak" | "leaked" | "snippet" | "official" | "audio" | "video" | "lyrics"))
+        .map(String::from)
+        .collect()
+}
+
+/// Quanto da busca aparece no título + artista (0..1).
+pub fn relevance(q: &str, t: &Track) -> f32 {
+    let want = norm_words(q);
+    if want.is_empty() {
+        return 0.0;
+    }
+    let have: HashSet<String> = norm_words(&format!("{} {}", t.title, t.artist)).into_iter().collect();
+    want.iter().filter(|w| have.contains(*w)).count() as f32 / want.len() as f32
+}
+
+/// Chave pra achar a mesma música vinda das duas buscas.
+fn same_key(t: &Track) -> String {
+    let mut w = norm_words(&t.title);
+    w.truncate(6);
+    format!("{}|{}", norm_words(&t.artist).join(" "), w.join(" "))
+}
+
+fn video_id_of(url: &str) -> Option<&str> {
+    let i = url.find("v=")?;
+    url.get(i + 2..i + 13)
+}
+
+/// Junta as duas listas: tira repetidas e ordena por relevância (em faixas de
+/// 25%, pra não bagunçar a ordem boa que cada site já manda). Busca de leak:
+/// YouTube primeiro; busca normal: YouTube Music primeiro.
+pub fn merge_tracks(q: &str, music: Vec<Track>, videos: Vec<Track>, max: usize) -> Vec<Track> {
+    let leaks = wants_leaks(q);
+    let (first, second) = if leaks { (videos, music) } else { (music, videos) };
+    let mut seen_id = HashSet::new();
+    let mut seen_key = HashSet::new();
+    let mut all: Vec<(usize, u8, Track)> = Vec::new();
+    for (i, t) in first.into_iter().chain(second).enumerate() {
+        let id = video_id_of(&t.url).map(String::from);
+        if id.as_ref().is_some_and(|id| !seen_id.insert(id.clone())) {
+            continue;
+        }
+        let key = same_key(&t);
+        if !seen_key.insert(key) {
+            continue;
+        }
+        let mut bucket = (relevance(q, &t) * 4.0).round() as u8; // 0..4
+        let ql = q.to_lowercase();
+        if t.rank == 3 && !["slowed", "reverb", "bass", "sped", "8d", "nightcore"].iter().any(|k| ql.contains(k)) {
+            bucket = bucket.saturating_sub(2); // variação que a pessoa não pediu
+        }
+        all.push((i, bucket, t));
+    }
+    // "melhor resultado" do YouTube Music (rank 0) fica no topo se for relevante
+    all.sort_by(|a, b| {
+        let top_a = a.2.rank == 0 && a.1 >= 3;
+        let top_b = b.2.rank == 0 && b.1 >= 3;
+        top_b.cmp(&top_a).then(b.1.cmp(&a.1)).then(a.0.cmp(&b.0))
+    });
+    all.into_iter().take(max).map(|(_, _, t)| t).collect()
 }
 
 // ---------- HTTP ----------
@@ -583,6 +699,7 @@ mod soundcloud {
             url: v["permalink_url"].as_str()?.to_string(),
             duration_ms: v["duration"].as_i64(),
             rank: 1,
+            tag: None,
         })
     }
 
@@ -1146,7 +1263,7 @@ mod ytmusic {
         let artist = by.first().and_then(|r| r["text"].as_str()).unwrap_or("").to_string();
         let cover = it["thumbnail"]["thumbnails"].as_array().and_then(|l| l.last()).and_then(|x| x["url"].as_str()).map(upscale);
         let duration_ms = runs(&it["lengthText"]).first().and_then(|r| r["text"].as_str()).and_then(parse_duration);
-        Some(Track { title, artist, cover, url: format!("https://music.youtube.com/watch?v={id}"), duration_ms, rank: 1 })
+        Some(Track { title, artist, cover, url: format!("https://music.youtube.com/watch?v={id}"), duration_ms, rank: 1, tag: None })
     }
 
     /// Playlist do YouTube / YouTube Music pelo id (list=…), até 500 faixas.
@@ -1462,6 +1579,7 @@ mod ytmusic {
             url: format!("https://music.youtube.com/watch?v={vid}"),
             duration_ms,
             rank,
+            tag: None,
         });
     }
 
@@ -1482,6 +1600,7 @@ mod ytmusic {
                     url: format!("https://music.youtube.com/watch?v={vid}"),
                     duration_ms: sub.iter().rev().filter_map(|r| r["text"].as_str()).find_map(parse_duration),
                     rank: 0,
+                    tag: None,
                 });
             }
         }
@@ -1492,6 +1611,208 @@ mod ytmusic {
 // Testes:  cargo test            (rápidos, sem internet)
 //          cargo test -- --ignored   (busca de verdade nos sites)
 // =====================================================================
+/// Busca do YouTube normal (não o Music): é onde ficam unreleased, leaks e
+/// snippets, postados por fãs como vídeo.
+pub(crate) mod youtube {
+    use super::{Track, BROWSER_UA};
+    use serde_json::{json, Value};
+    use std::collections::HashSet;
+    use std::time::Duration;
+
+    pub fn search(q: &str) -> Result<Vec<Track>, String> {
+        let body = json!({
+            "context": { "client": { "clientName": "WEB", "clientVersion": "2.20251120.01.00", "hl": "pt", "gl": "BR" } },
+            "query": q,
+            // filtro "Vídeos" (sem shorts, canais e playlists)
+            "params": "EgIQAQ%3D%3D",
+        });
+        let resp = ureq::post("https://www.youtube.com/youtubei/v1/search?prettyPrint=false")
+            .set("User-Agent", BROWSER_UA)
+            .set("Content-Type", "application/json")
+            .set("Origin", "https://www.youtube.com")
+            .set("Referer", "https://www.youtube.com/")
+            .timeout(Duration::from_secs(12))
+            .send_string(&body.to_string());
+        let text = match resp {
+            Ok(r) => r.into_string().map_err(|e| e.to_string())?,
+            Err(ureq::Error::Status(c, _)) => return Err(format!("YouTube respondeu {c}")),
+            Err(e) => return Err(e.to_string()),
+        };
+        let v: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+        Ok(parse(&v))
+    }
+
+    pub(crate) fn parse(v: &Value) -> Vec<Track> {
+        let mut out = Vec::new();
+        let mut seen = HashSet::new();
+        walk(v, &mut out, &mut seen);
+        out
+    }
+
+    fn walk(v: &Value, out: &mut Vec<Track>, seen: &mut HashSet<String>) {
+        match v {
+            Value::Object(m) => {
+                for (k, c) in m {
+                    if k == "videoRenderer" {
+                        if let Some(t) = item(c) {
+                            if seen.insert(t.url.clone()) {
+                                out.push(t);
+                            }
+                        }
+                    } else if k != "shortsLockupViewModel" && k != "reelShelfRenderer" {
+                        walk(c, out, seen);
+                    }
+                }
+            }
+            Value::Array(a) => a.iter().for_each(|c| walk(c, out, seen)),
+            _ => {}
+        }
+    }
+
+    fn text(v: &Value) -> String {
+        if let Some(s) = v["simpleText"].as_str() {
+            return s.to_string();
+        }
+        v["runs"].as_array().map(|r| r.iter().filter_map(|x| x["text"].as_str()).collect()).unwrap_or_default()
+    }
+
+    /// "3:41" / "1:02:03" → ms
+    pub fn duration(s: &str) -> Option<i64> {
+        let mut total = 0i64;
+        for part in s.trim().split(':') {
+            total = total * 60 + part.trim().parse::<i64>().ok()?;
+        }
+        Some(total * 1000)
+    }
+
+    fn item(v: &Value) -> Option<Track> {
+        let id = v["videoId"].as_str()?;
+        if id.len() != 11 {
+            return None;
+        }
+        let dur = duration(&text(&v["lengthText"]))?; // sem duração = live
+        if !(30_000..=20 * 60_000).contains(&dur) {
+            return None; // corte de 10 s ou mix de 1 hora não é música
+        }
+        let raw = text(&v["title"]);
+        let owner = text(&v["ownerText"]);
+        // slowed/reverb/bass boosted/8D… são variações: vão pro fim da lista
+        let low = raw.to_lowercase();
+        let variant = ["slowed", "reverb", "bass boost", "sped up", "speed up", "8d", "nightcore", "1 hour", "1 hora", "loop"].iter().any(|k| low.contains(k));
+        let (title, artist, tag) = clean_title(&raw, &owner);
+        if title.is_empty() {
+            return None;
+        }
+        Some(Track {
+            title,
+            artist,
+            cover: Some(format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")),
+            url: format!("https://www.youtube.com/watch?v={id}"),
+            duration_ms: Some(dur),
+            rank: if variant { 3 } else { 2 },
+            tag,
+        })
+    }
+
+    /// Partes entre () ou [] que são "lixo" de título de vídeo.
+    fn is_noise(inner: &str) -> bool {
+        let l = inner.to_lowercase();
+        [
+            "unreleased", "unrel", "leak", "snippet", "prod", "official", "oficial", "audio", "áudio", "video", "vídeo", "lyric", "letra", "legend",
+            "hq", "hd", "cdq", "og", "visualizer", "music video", "remaster", "full", "new", "rare", "extended", "slowed", "reverb", "sped", "bass", "8d", "4k",
+            "explicit", "clean", "dirty", "free", "type beat", "ai ", "v1", "v2", "v3", "version", "demo", "sub ", "español", "tradu", "inédit",
+        ]
+        .iter()
+        .any(|k| l.contains(k))
+    }
+
+    fn tag_of(raw: &str) -> Option<String> {
+        let l = raw.to_lowercase();
+        if l.contains("snippet") {
+            Some("Snippet".into())
+        } else if l.contains("leak") || l.contains("vazad") || l.contains("vazament") {
+            Some("Leak".into())
+        } else if l.contains("unreleased") || l.contains("unrel") || l.contains("cdq") || l.contains("inédit") {
+            Some("Unreleased".into())
+        } else {
+            None
+        }
+    }
+
+    /// "Juice WRLD - Truth No Dare (Unreleased) [Prod. Max Chris]"
+    ///   → ("Truth No Dare", "Juice WRLD", Some("Unreleased"))
+    pub fn clean_title(raw: &str, owner: &str) -> (String, String, Option<String>) {
+        let tag = tag_of(raw);
+        // tira os blocos () [] {} 【】 que são lixo; mantém (feat. X), (Remix) etc.
+        let mut s = String::new();
+        let mut depth = 0usize;
+        let mut cur = String::new();
+        for ch in raw.chars() {
+            match ch {
+                '(' | '[' | '{' | '【' => {
+                    if depth == 0 {
+                        cur.clear();
+                    }
+                    depth += 1;
+                    cur.push(ch);
+                }
+                ')' | ']' | '}' | '】' if depth > 0 => {
+                    cur.push(ch);
+                    depth -= 1;
+                    if depth == 0 && !cur.starts_with('【') && !is_noise(&cur) {
+                        s.push_str(&cur);
+                    }
+                }
+                _ if depth > 0 => cur.push(ch),
+                _ => s.push(ch),
+            }
+        }
+        // "prod. X" solto no fim, emojis e espaços sobrando
+        let mut s = s.replace(['"', '“', '”'], "");
+        if let Some(i) = s.to_lowercase().find(" prod.") {
+            s.truncate(i);
+        }
+        let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
+        let owner_clean = owner.trim_end_matches(" - Topic").trim_end_matches("VEVO").trim().to_string();
+        for sep in [" - ", " – ", " — ", " | "] {
+            if let Some((a, t)) = s.split_once(sep) {
+                let (a, t) = (a.trim(), strip_noise_words(t));
+                if !a.is_empty() && !t.is_empty() {
+                    return (t, a.to_string(), tag);
+                }
+            }
+        }
+        (strip_noise_words(&s), owner_clean, tag)
+    }
+
+    /// Tira o que sobra solto no título: #hashtags, "Lyric Video", "New Leak",
+    /// "Prod Max Chris", "Slowed & Reverb"...
+    fn strip_noise_words(t: &str) -> String {
+        let mut words: Vec<&str> = t.split_whitespace().filter(|w| !w.starts_with('#')).collect();
+        const TAIL: &[&[&str]] = &[
+            &["lyric", "video"], &["lyrics", "video"], &["music", "video"], &["official", "video"], &["official", "audio"], &["visualizer"],
+            &["lyrics"], &["lyric"], &["letra"], &["legendado"], &["new", "leak"], &["leaked"], &["leak"], &["novo", "vazamento"], &["vazamento"],
+            &["unreleased"], &["snippet"], &["cdq"], &["hq"], &["slowed", "&", "reverb"], &["slowed", "+", "reverb"], &["slowed", "and", "reverb"], &["slowed"], &["reverb"],
+        ];
+        loop {
+            let low: Vec<String> = words.iter().map(|w| w.to_lowercase().trim_matches(|c: char| !c.is_alphanumeric() && c != '&' && c != '+').to_string()).collect();
+            // "prod X" / "prod. X" / "prod by X" até o fim
+            if let Some(i) = low.iter().position(|w| w == "prod") {
+                if i > 0 {
+                    words.truncate(i);
+                    continue;
+                }
+            }
+            let hit = TAIL.iter().find(|p| low.len() > p.len() && low[low.len() - p.len()..].iter().zip(p.iter()).all(|(a, b)| a == b));
+            match hit {
+                Some(p) => words.truncate(words.len() - p.len()),
+                None => break,
+            }
+        }
+        words.join(" ").trim().trim_end_matches(['-', '|', '!', ':']).trim().to_string()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1510,6 +1831,73 @@ mod tests {
         let e = fetch_ordered(&parts, 6, 1 << 20, |u| if u == "7" { Err("x".into()) } else { Ok(vec![1]) });
         assert!(e.is_err());
         assert!(fetch_ordered(&parts, 6, 10, |_| Ok(vec![0; 4])).is_err());
+    }
+
+    #[test]
+    fn youtube_leaks_da_busca_real() {
+        let v: Value = serde_json::from_str(include_str!("../tests/fixtures/youtube_search_leak.json")).unwrap();
+        let t = youtube::parse(&v);
+        assert!(t.len() >= 5, "achou {}", t.len());
+        assert_eq!(t[0].title, "Truth No Dare");
+        assert_eq!(t[0].artist, "Juice WRLD");
+        assert_eq!(t[0].tag.as_deref(), Some("Unreleased"));
+        assert_eq!(t[0].duration_ms, Some(163_000));
+        assert_eq!(t[0].url, "https://www.youtube.com/watch?v=STIWuK_WioM");
+        assert!(t.iter().all(|x| !x.url.contains("shorts")));
+    }
+
+    #[test]
+    fn limpa_titulo_de_video() {
+        use youtube::clean_title;
+        assert_eq!(clean_title("Juice WRLD - Truth No Dare (Unreleased) [Prod. Max Chris]", "HeyMax"), ("Truth No Dare".into(), "Juice WRLD".into(), Some("Unreleased".into())));
+        assert_eq!(clean_title("Lil Peep - Star Shopping (Official Audio)", "Lil Peep").0, "Star Shopping");
+        assert_eq!(clean_title("Juice WRLD - Hate Me (feat. Ellie Goulding) [LEAKED]", "x"), ("Hate Me (feat. Ellie Goulding)".into(), "Juice WRLD".into(), Some("Leak".into())));
+        assert_eq!(clean_title("Rich Amiri - snippet 2", "Rich Amiri").2.as_deref(), Some("Snippet"));
+        // sem "Artista - Título": o canal vira o artista
+        assert_eq!(clean_title("Lucid Dreams (Official Video)", "Juice WRLD - Topic"), ("Lucid Dreams".into(), "Juice WRLD".into(), None));
+        assert_eq!(clean_title("Juice WRLD - Truth No Dare #juicewrld #lyrics #fyp", "x").0, "Truth No Dare");
+        assert_eq!(clean_title("Juice WRLD - Truth No Dare LYRIC VIDEO", "x").0, "Truth No Dare");
+        assert_eq!(clean_title("Juice WRLD - Truth No Dare Prod Max Chris", "x").0, "Truth No Dare");
+        assert_eq!(clean_title("Juice Wrld - stuck through NEW LEAK!", "x"), ("stuck through".into(), "Juice Wrld".into(), Some("Leak".into())));
+        assert_eq!(clean_title("【和訳/意訳】Juice WRLD - Truth No Dare", "x").1, "Juice WRLD");
+        assert_eq!(clean_title("Juice WRLD - Terrorist NOVO VAZAMENTO", "x"), ("Terrorist".into(), "Juice WRLD".into(), Some("Leak".into())));
+        assert_eq!(youtube::duration("1:02:03"), Some(3_723_000));
+        assert_eq!(youtube::duration("ao vivo"), None);
+    }
+
+    fn tr(title: &str, artist: &str, url: &str, rank: u8) -> Track {
+        Track { title: title.into(), artist: artist.into(), url: url.into(), rank, ..Default::default() }
+    }
+
+    #[test]
+    fn junta_youtube_music_e_youtube() {
+        let music = vec![
+            tr("Truth No Dare (Sub Español)", "Yito", "https://music.youtube.com/watch?v=aaaaaaaaaaa", 2),
+            tr("Podcast 43", "CCMouse", "https://music.youtube.com/watch?v=bbbbbbbbbbb", 1),
+        ];
+        let videos = vec![
+            tr("Truth No Dare", "Juice WRLD", "https://www.youtube.com/watch?v=STIWuK_WioM", 2),
+            tr("Truth No Dare", "Juice WRLD", "https://www.youtube.com/watch?v=ccccccccccc", 3), // slowed
+            tr("Truth No Dare", "Juice WRLD", "https://www.youtube.com/watch?v=STIWuK_WioM", 2),
+        ];
+        let m = merge_tracks("juice wrld truth no dare unreleased", music, videos, 10);
+        assert_eq!(m[0].url, "https://www.youtube.com/watch?v=STIWuK_WioM", "o original vem primeiro");
+        assert_eq!(m.iter().filter(|t| t.title == "Truth No Dare").count(), 1, "sem repetida");
+        assert_eq!(m.last().unwrap().artist, "CCMouse", "o que não tem a ver vai pro fim");
+        // busca normal: YouTube Music na frente quando empata
+        let m = merge_tracks("lucid dreams", vec![tr("Lucid Dreams", "Juice WRLD", "https://music.youtube.com/watch?v=ddddddddddd", 1)], vec![tr("Lucid Dreams", "Juice WRLD", "https://www.youtube.com/watch?v=eeeeeeeeeee", 2)], 10);
+        assert_eq!(m.len(), 1);
+        assert!(m[0].url.contains("music.youtube.com"));
+        assert!(wants_leaks("juice wrld unreleased") && !wants_leaks("lucid dreams"));
+    }
+
+    #[test]
+    #[ignore]
+    fn ao_vivo_youtube_leaks() {
+        let r = search("ytmusic", "juice wrld truth no dare unreleased").expect("busca falhou");
+        let top: Vec<String> = r.tracks.iter().take(5).map(|t| format!("{} — {} [{}]", t.title, t.artist, t.tag.clone().unwrap_or_default())).collect();
+        println!("YouTube leaks: {top:#?}");
+        assert!(r.tracks.iter().take(3).any(|t| t.title.to_lowercase().contains("truth no dare") && t.artist.to_lowercase().contains("juice")), "{top:?}");
     }
 
     #[test]

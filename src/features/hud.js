@@ -1,8 +1,9 @@
-// Estilos de HUD: Clássica (carrossel), Vinil, Estúdio e Minimal.
-// Vinil e Estúdio desenham o "tocando agora" no #hudScene; a Minimal mostra só
-// relógio + cartão e revela a fila/barra quando o mouse chega perto.
+// Estilos de HUD: Clássica (carrossel), Vinil, Estúdio, Minimal e Órbita.
+// Vinil, Estúdio e Órbita desenham o "tocando agora" no #hudScene; a Minimal
+// mostra só relógio + cartão e revela a fila/barra quando o mouse chega perto.
 
-export const HUDS = ["classic", "vinyl", "studio", "minimal"];
+export const HUDS = ["classic", "vinyl", "studio", "minimal", "orbit"];
+const SCENE_HUDS = ["vinyl", "studio", "orbit"];
 
 /** `app` = o que esta parte usa do resto do app (ver app.js). */
 export function initHud(app) {
@@ -13,6 +14,7 @@ export function initHud(app) {
   let lyricsFor = null; // objeto `lyrics` já desenhado na lista
   let curLine = -2;
   let lastSec = -1;
+  let lastOrbitLine = null;
 
   const fmt = (ms) => {
     const s = Math.max(0, Math.floor((ms || 0) / 1000));
@@ -22,7 +24,8 @@ export function initHud(app) {
   function apply() {
     hud = IS_WALLPAPER ? "classic" : HUDS.includes(settings.hud) ? settings.hud : "classic";
     for (const h of HUDS) document.body.classList.toggle(`hud-${h}`, h === hud);
-    scene.hidden = !(hud === "vinyl" || hud === "studio");
+    scene.hidden = !SCENE_HUDS.includes(hud);
+    if (hud === "orbit") sizeOrbit();
     lyricsFor = null;
     curLine = -2;
     revealDock(false);
@@ -34,7 +37,7 @@ export function initHud(app) {
     if (scene.hidden) return;
     $("#hsTitle").textContent = key ? title : "Nada tocando";
     $("#hsArtist").textContent = key ? artist || "" : "Escolha uma música na busca ou na fila";
-    for (const id of ["#hsCover", "#hsLabel"]) {
+    for (const id of ["#hsCover", "#hsLabel", "#hsOrbCover"]) {
       const img = $(id);
       if (cover) img.src = cover;
       else img.removeAttribute("src");
@@ -60,8 +63,64 @@ export function initHud(app) {
     lyr.innerHTML = lyrics.lines.map((l, i) => `<li data-l="${i}">${esc(l.text || "♪")}</li>`).join("");
   }
 
-  /** ~30x por segundo (vem do frame): barra de progresso e letra do Estúdio. */
-  function tick(pos, durationMs, lyrics, lyricsKey) {
+  // ---------- Órbita: anel de barras que pulsa no grave ----------
+  const orbit = $("#hsOrbitCanvas");
+  const octx = orbit.getContext("2d");
+  const BARS = 120;
+  const phase = Float32Array.from({ length: BARS }, (_, i) => (i * 2.399) % (Math.PI * 2)); // espalha as ondas
+  const heights = new Float32Array(BARS);
+  let orbitSize = 0, colors = null, colorsAt = 0;
+  function sizeOrbit() {
+    const box = orbit.getBoundingClientRect();
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const s = Math.round(Math.max(box.width, 10) * dpr);
+    if (s !== orbitSize) {
+      orbitSize = s;
+      orbit.width = orbit.height = s;
+    }
+  }
+  addEventListener("resize", () => hud === "orbit" && sizeOrbit());
+  function accentColors() {
+    // lê as cores do fundo no máximo 1x por segundo
+    if (!colors || performance.now() - colorsAt > 1000) {
+      const st = getComputedStyle(document.documentElement);
+      colors = [st.getPropertyValue("--accent").trim() || "120, 170, 255", st.getPropertyValue("--accent2").trim() || "140, 120, 255"];
+      colorsAt = performance.now();
+    }
+    return colors;
+  }
+  function drawOrbit(t, beat) {
+    if (!orbitSize) sizeOrbit();
+    const s = orbitSize, c = s / 2, ctx = octx;
+    ctx.clearRect(0, 0, s, s);
+    const [a1, a2] = accentColors();
+    const inner = s * 0.33, maxLen = s * 0.13;
+    const rot = t / 9000; // gira devagar
+    const grad = ctx.createLinearGradient(0, 0, s, s);
+    grad.addColorStop(0, `rgba(${a2}, 0.95)`);
+    grad.addColorStop(1, `rgba(${a1}, 0.95)`);
+    ctx.strokeStyle = grad;
+    ctx.lineCap = "round";
+    ctx.lineWidth = Math.max(2, s * 0.0085);
+    ctx.shadowColor = `rgba(${a1}, 0.7)`;
+    ctx.shadowBlur = s * 0.02;
+    ctx.beginPath();
+    for (let i = 0; i < BARS; i++) {
+      // onda suave por barra + o grave empurrando tudo pra fora
+      const wave = 0.5 + 0.5 * Math.sin(t / 420 + phase[i]) * Math.sin(t / 970 + phase[(i * 7) % BARS]);
+      const target = 0.08 + beat * (0.35 + 0.65 * wave) + 0.06 * wave;
+      heights[i] += (target - heights[i]) * (target > heights[i] ? 0.45 : 0.12);
+      const ang = (i / BARS) * Math.PI * 2 + rot;
+      const r0 = inner, r1 = inner + maxLen * heights[i];
+      const cs = Math.cos(ang), sn = Math.sin(ang);
+      ctx.moveTo(c + cs * r0, c + sn * r0);
+      ctx.lineTo(c + cs * r1, c + sn * r1);
+    }
+    ctx.stroke();
+  }
+
+  /** ~30x por segundo (vem do frame): progresso, letra do Estúdio e anel da Órbita. */
+  function tick(pos, durationMs, lyrics, lyricsKey, beat = 0) {
     if (scene.hidden) return;
     const pct = durationMs > 0 ? Math.min(1, Math.max(0, pos / durationMs)) : 0;
     $("#hsFill").style.transform = `scaleX(${pct.toFixed(4)})`;
@@ -69,6 +128,29 @@ export function initHud(app) {
     if (sec !== lastSec) {
       lastSec = sec;
       $("#hsCur").textContent = fmt(pos);
+    }
+    if (hud === "orbit") {
+      drawOrbit(performance.now(), beat);
+      $("#hsRingFg").style.strokeDashoffset = String(1 - pct);
+      $("#hsPlanet").style.transform = `rotate(${(pct * 360).toFixed(2)}deg)`;
+      // linha atual da letra embaixo
+      const L = lyrics && lyrics.key === lyricsKey ? lyrics : null;
+      let text = "";
+      if (L) {
+        for (const l of L.lines) {
+          if (l.t > pos) break;
+          text = l.text || "♪";
+        }
+      }
+      if (text !== lastOrbitLine) {
+        lastOrbitLine = text;
+        const el = $("#hsLine");
+        el.classList.remove("in");
+        void el.offsetWidth;
+        el.textContent = text;
+        if (text) el.classList.add("in");
+      }
+      return;
     }
     if (hud !== "studio") return;
     const L = lyrics && lyrics.key === lyricsKey ? lyrics : null;

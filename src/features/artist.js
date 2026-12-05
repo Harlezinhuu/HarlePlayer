@@ -7,6 +7,8 @@ export function initArtist(app) {
   const card = $("#artistCard");
   let seq = 0;
   let songs = [];
+  let view = "top"; // "top" | "leaks"
+  let cur = null; // { name, picture, text, top, leaks }
 
   const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   /** Foto maior (o YouTube Music manda miniatura de 120px). */
@@ -37,6 +39,16 @@ export function initArtist(app) {
     return (mine.length >= 3 ? mine : all).slice(0, 10);
   }
 
+  /** Unreleased / leaks / snippets do artista (vídeos de fã no YouTube). */
+  async function leakSongs(name) {
+    const page = await api.invoke("search_page", { service: "ytmusic", query: `${name} unreleased leak`, kind: "tracks", cursor: null }).catch(() => null);
+    const n = norm(name);
+    return (page?.tracks || [])
+      .map((t) => toTrack(t, "ytmusic"))
+      .filter((t) => t.tag && norm(t.artist).includes(n))
+      .slice(0, 25);
+  }
+
   function render({ name, picture, text = null, list = null }) {
     card.innerHTML = `
       <button class="ac-close" data-ac="close" title="Fechar" aria-label="Fechar">✕</button>
@@ -50,13 +62,16 @@ export function initArtist(app) {
         </div>
       </div>
       <div class="ac-right">
-        <h3>Top músicas</h3>
+        <div class="ac-tabs">
+          <button data-ac="top" class="${view === "top" ? "sel" : ""}">Top músicas</button>
+          <button data-ac="leaks" class="${view === "leaks" ? "sel" : ""}">Unreleased e leaks</button>
+        </div>
         <ol class="ac-songs">${
           list === null
             ? Array.from({ length: 7 }, () => `<li class="sk-row"><i></i><span class="sk-line"></span></li>`).join("")
             : list.length
-              ? list.map((t, i) => `<li data-i="${i}" title="Tocar"><img src="${esc(t.cover || "")}" alt="" loading="lazy" draggable="false"><div><b>${esc(t.title)}</b><span>${esc(t.album || t.artist || "")}</span></div></li>`).join("")
-              : `<li class="ac-empty">Não achei músicas desse artista aqui.</li>`
+              ? list.map((t, i) => `<li data-i="${i}" title="Tocar"><img src="${esc(t.cover || "")}" alt="" loading="lazy" draggable="false"><div><b>${app.tagBadge(t)}${esc(t.title)}</b><span>${esc(t.album || t.artist || "")}</span></div></li>`).join("")
+              : `<li class="ac-empty">${view === "leaks" ? "Não achei unreleased nem leaks desse artista." : "Não achei músicas desse artista aqui."}</li>`
         }</ol>
       </div>`;
   }
@@ -65,15 +80,34 @@ export function initArtist(app) {
     if (!a?.name) return;
     const my = ++seq;
     songs = [];
-    let text = null;
+    view = "top";
     card.hidden = false;
     document.body.classList.add("artist-open");
+    cur = { name: a.name, picture: a.picture, text: null, top: null, leaks: null };
     render({ name: a.name, picture: a.picture });
     const [list, b] = await Promise.all([topSongs(a.name).catch(() => []), bio(a.name).catch(() => "")]);
     if (my !== seq) return;
-    songs = list;
-    text = b;
-    render({ name: a.name, picture: a.picture || list[0]?.cover, text, list });
+    Object.assign(cur, { top: list, text: b, picture: a.picture || list[0]?.cover });
+    show();
+  }
+
+  function show() {
+    const list = view === "leaks" ? cur.leaks : cur.top;
+    songs = list || [];
+    render({ name: cur.name, picture: cur.picture, text: cur.text, list });
+  }
+
+  async function setView(v) {
+    if (!cur || view === v) return;
+    view = v;
+    show();
+    if (v === "leaks" && cur.leaks === null) {
+      const my = seq;
+      const leaks = await leakSongs(cur.name).catch(() => []);
+      if (my !== seq) return;
+      cur.leaks = leaks;
+      if (view === "leaks") show();
+    }
   }
 
   function close() {
@@ -99,6 +133,7 @@ export function initArtist(app) {
   card.addEventListener("click", (e) => {
     const act = e.target.closest("[data-ac]")?.dataset.ac;
     if (act === "close") return close();
+    if (act === "top" || act === "leaks") return setView(act);
     if (act === "play") return play(0);
     if (act === "shuffle") return play(0, true);
     const li = e.target.closest("li[data-i]");

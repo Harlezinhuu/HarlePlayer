@@ -91,6 +91,15 @@
         <div class="hs-arm"><i class="hs-arm-base"></i><i class="hs-arm-rod"></i><i class="hs-arm-head"></i></div>
       </div>
       <div class="hs-cover"><img id="hsCover" alt="" draggable="false" /></div>
+      <div class="hs-orbit">
+        <canvas id="hsOrbitCanvas"></canvas>
+        <svg class="hs-ring" viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="hs-ring-bg" cx="50" cy="50" r="48" pathLength="1" />
+          <circle class="hs-ring-fg" id="hsRingFg" cx="50" cy="50" r="48" pathLength="1" />
+        </svg>
+        <div class="hs-planet" id="hsPlanet"><i></i></div>
+        <div class="hs-orb-cover"><img id="hsOrbCover" alt="" draggable="false" /></div>
+      </div>
       <div class="hs-meta">
         <div id="hsTitle"></div>
         <div id="hsArtist"></div>
@@ -98,6 +107,7 @@
         <div class="hs-time"><span id="hsCur"></span><span id="hsDur"></span></div>
       </div>
       <div class="hs-lyr"><ol id="hsLyrics"></ol></div>
+      <div id="hsLine" aria-live="off"></div>
     </div>
     <div id="results" hidden>
       <div class="res-tabs" id="resTabs">
@@ -246,6 +256,7 @@
         <button data-v="vinyl">Vinil</button>
         <button data-v="studio">Estúdio</button>
         <button data-v="minimal">Minimal</button>
+        <button data-v="orbit">Órbita</button>
       </div>
       <p class="hint" id="hudHint"></p>
 

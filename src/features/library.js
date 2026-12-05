@@ -37,6 +37,7 @@ export function initLibrary(app) {
 
   const ICON = {
     shuffle: `<svg viewBox="0 0 24 24"><path d="M3 7h3.5c2 0 3.2 1 4.3 2.7l2.4 4.6c1 1.7 2.3 2.7 4.3 2.7H21M3 17h3.5c1.4 0 2.4-.5 3.2-1.4M14.3 8.4c.8-.9 1.8-1.4 3.2-1.4H21M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/></svg>`,
+    moon: `<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>`,
     repeat: `<svg viewBox="0 0 24 24"><path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19M16 3l3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5M8 21l-3-3 3-3"/></svg>`,
     plus: `<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`,
     back: `<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>`,
@@ -65,15 +66,32 @@ export function initLibrary(app) {
   }
 
   /** Acha o link de uma música salva só com nome (usado pela fila e pelas playlists). */
+  // músicas só com nome que já foram achadas uma vez: da próxima toca na hora
+  const RESOLVED_KEY = "hp.resolved";
+  let resolvedCache = null;
+  const resolvedMap = () => {
+    if (!resolvedCache) {
+      try { resolvedCache = new Map(JSON.parse(localStorage.getItem(RESOLVED_KEY) || "[]")); } catch { resolvedCache = new Map(); }
+    }
+    return resolvedCache;
+  };
   async function resolveTrack(t) {
-    const res = await api.invoke("search_music", {
-      service: t.service === "soundcloud" ? "soundcloud" : "ytmusic",
-      query: `${t.title} ${t.artist}`.trim(),
-    });
-    const f = res?.tracks?.[0];
+    const service = t.service === "soundcloud" ? "soundcloud" : "ytmusic";
+    const key = `${service}␟${(t.title || "").toLowerCase()}␟${(t.artist || "").toLowerCase()}`;
+    const hit = resolvedMap().get(key);
+    if (hit?.url) return { ...hit, cover: t.cover || hit.cover };
+    const res = await api.invoke("search_music", { service, query: `${t.title} ${t.artist}`.trim() });
+    // prefere a versão oficial (não um vídeo de fã) quando a música tem nome de lançamento
+    const f = res?.tracks?.find((x) => !x.tag) || res?.tracks?.[0];
     if (!f) return null;
     const tt = toTrack(f, t.service);
-    return { url: tt.url, cover: t.cover || tt.cover, durationMs: tt.durationMs || t.durationMs };
+    const found = { url: tt.url, cover: t.cover || tt.cover, durationMs: tt.durationMs || t.durationMs };
+    const m = resolvedMap();
+    m.delete(key);
+    m.set(key, { url: found.url, cover: tt.cover, durationMs: found.durationMs });
+    while (m.size > 3000) m.delete(m.keys().next().value);
+    try { localStorage.setItem(RESOLVED_KEY, JSON.stringify([...m])); } catch {}
+    return found;
   }
 
   function setTab(tab) {
@@ -121,6 +139,7 @@ export function initLibrary(app) {
         tools.innerHTML = `
           <button class="q-tool ${info.shuffle ? "on" : ""}" data-act="shuffle" title="Aleatório: ${info.shuffle ? "ligado" : "desligado"}">${ICON.shuffle}</button>
           <button class="q-tool ${rep !== "off" ? "on" : ""}" data-act="repeat" title="Repetir: ${rep === "one" ? "esta música" : rep === "all" ? "a fila" : "desligado"}">${ICON.repeat}${rep === "one" ? "<i>1</i>" : ""}</button>
+          <button class="q-tool ${app.sleepLabel() ? "on" : ""}" data-act="sleep" title="Timer pra dormir: ${app.sleepLabel() || "desligado"} (clique pra trocar)">${ICON.moon}${app.sleepLabel() ? `<i>${app.sleepLabel()}</i>` : ""}</button>
           <span class="q-spacer"></span>
           <button class="q-tool txt" data-act="clear" title="Tirar todas as próximas">Limpar</button>`;
         const up = info.tracks.map((t, i) => ({ t, i })).slice(info.index + 1);
@@ -242,6 +261,7 @@ export function initLibrary(app) {
     switch (b.dataset.act) {
       case "shuffle": setShuffleMode(!playModes().shuffle); return;
       case "repeat": setRepeatMode(app.nextRepeat(playModes().repeat)); return;
+      case "sleep": app.cycleSleep(); renderQueue(true); return;
       case "clear": q?.clearUpcoming(); break;
       case "back": openPlaylistId = null; break;
       case "plplay": if (pl) playPlaylist(pl, 0); return;
