@@ -42,7 +42,7 @@ Works with Spotify, YouTube Music, SoundCloud, Apple Music, Deezer and anything 
 - **Lighter**: the cover background is now blurred once per song (it used to be a full-screen 70px blur redone on every beat), panel glass is lighter (Light / Strong / Off option) and glows pulse without repainting shadows. Ideas from Wallpaper Engine: the wallpaper **pauses when a maximized or fullscreen window covers the desktop**, visuals have an **FPS cap** (15/30/60), drop to 15 on **laptop battery**, the app runs at **low priority during games** and, with nothing playing, drawing naps instead of running every monitor frame.
 - **Search that finds unreleased songs and leaks**: combines YouTube Music with regular YouTube (where fans post them), cleans up titles and tags each result as **Unreleased**, **Leak** or **Snippet**. The artist page has a tab just for that.
 - **Sleep timer**: 15, 30 or 60 min, or at the end of the song; the volume fades out before pausing.
-- **5 screen styles (HUD)**: *Orbit* (round cover with a ring that pulses with the bass and the song circling like an orbit), *Classic* (cover carousel), *Vinyl* (spinning record with the cover in the middle and a tonearm that lifts on pause), *Studio* (big cover with the full lyrics scrolling beside it) and *Minimal* (just the clock and a card; queue and bar slide in when the mouse gets close).
+- **5 screen styles (HUD)**: *Orbit* (round cover with a ring that pulses with the bass and the song circling like an orbit), *Classic* (clock, queue and lyrics over your wallpaper; the cover carousel is now optional), *Vinyl* (spinning record with the cover in the middle and a tonearm that lifts on pause), *Studio* (big cover with the full lyrics scrolling beside it) and *Minimal* (just the clock and a card; queue and bar slide in when the mouse gets close).
 - **Artist page**: clicking an artist in search opens a photo, bio, *Play*, *Shuffle* and their top songs.
 - **Fast to play**: the next SoundCloud song downloads while the current one plays (skipping is instant), audio chunks download in parallel and the YouTube player is ready as soon as the app opens.
 - **Screen-edge glow** in the background's colors, pulsing with the bass, and a **Tall** clock style (thin, gradient).
@@ -89,7 +89,7 @@ Works with Spotify, YouTube Music, SoundCloud, Apple Music, Deezer and anything 
 - **Reacts to sound**: the background, the clock's glow and the cover pulse with the bass of whatever is playing, from any app. On the wallpaper it's optional, for those who prefer a still desktop.
 - **Mini player**: a small always-on-top window in the corner with cover and controls. It opens by itself when you minimize the app while music is playing and hides when you come back. Drag it anywhere.
 - **Fullscreen** (`F11`): the controls fade away, leaving just the clock, cover and lyrics, like a screensaver.
-- **3D cover carousel** with what you played recently. Spin it with the mouse wheel or the ← → keys.
+- **3D cover carousel** (optional, off by default) with what you played recently. Spin it with the mouse wheel or the ← → keys.
 - **Dynamic background** made from the cover. The app's accent color follows the cover too.
 - **Animated wallpaper behind your desktop icons**, Wallpaper Engine style, with the clock, lyrics and song right on the desktop.
 - **Wallpaper library**: video (mp4/webm), GIF or image, plus **Aurora**, a built-in animated background that changes color with the cover. Vertical phone videos fit whole, with the sides filled by the same video blurred, no converting needed.

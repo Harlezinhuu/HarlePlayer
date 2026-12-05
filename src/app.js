@@ -128,7 +128,7 @@ const DEFAULTS = {
   clockStyle: "solid", // solid | thin | outline | tall
   edgeGlow: true, // brilho nas bordas da tela
   glass: "leve", // vidro dos painéis: leve | forte | off
-  carousel: true, // roda de capas no meio da HUD Clássica
+  carousel: false, // roda de capas no meio da HUD Clássica (desligada: quase ninguém usava)
   hud: "classic", // tela do app: classic | vinyl | studio | minimal | orbit | cosmos
   wallHud: "cosmos", // área de trabalho (wallpaper animado): cosmos | classic
   cosmosOverlay: true, // app minimizado + wallpaper do Harle desligado: Cosmos por cima do fundo que já existe
@@ -142,6 +142,11 @@ const DEFAULTS = {
 };
 const settings = { ...DEFAULTS, ...store.get("hp.settings", {}) };
 delete settings.widget; // opção antiga
+// 0.24: a roda de capas sai pra todo mundo (dá pra religar em Configurações → Visual)
+if (!settings.carouselOff024) {
+  settings.carousel = false;
+  settings.carouselOff024 = true;
+}
 const saveSettings = () => store.set("hp.settings", settings);
 // 0.11.1: abaixar no Discord virou opcional (vinha ligado e somava com o do Windows/Discord)
 if (!settings.duckOptIn && !IS_WALLPAPER) {
