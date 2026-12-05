@@ -33,6 +33,8 @@ export function initSettings(app) {
       cosmos: "A capa vira um planeta com o espectro do som em volta e a letra palavra por palavra. Com o fundo transparente e tela cheia, fica parecendo um widget na área de trabalho.",
     }[settings.hud || "classic"] || "";
     $("#swCosmosOverlay").classList.toggle("on", settings.cosmosOverlay !== false);
+    $("#swCarousel").classList.toggle("on", settings.carousel !== false);
+    $("#rowCarousel").hidden = (settings.hud || "classic") !== "classic";
     document.querySelectorAll("#segWallHud button").forEach((b) => b.classList.toggle("sel", b.dataset.v === (settings.wallHud === "classic" ? "classic" : "cosmos")));
     app.applyHud?.();
     document.querySelectorAll("#segClock button").forEach((b) => b.classList.toggle("sel", b.dataset.v === settings.clockStyle));
@@ -237,6 +239,12 @@ export function initSettings(app) {
     settings.hud = b.dataset.v;
     saveSettings();
     renderSettings();
+  });
+  $("#swCarousel").addEventListener("click", () => {
+    settings.carousel = settings.carousel === false;
+    saveSettings();
+    renderSettings();
+    app.renderCarousel?.();
   });
   $("#swCosmosOverlay").addEventListener("click", () => {
     settings.cosmosOverlay = settings.cosmosOverlay === false;

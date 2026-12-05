@@ -128,6 +128,7 @@ const DEFAULTS = {
   clockStyle: "solid", // solid | thin | outline | tall
   edgeGlow: true, // brilho nas bordas da tela
   glass: "leve", // vidro dos painéis: leve | forte | off
+  carousel: true, // roda de capas no meio da HUD Clássica
   hud: "classic", // tela do app: classic | vinyl | studio | minimal | orbit | cosmos
   wallHud: "cosmos", // área de trabalho (wallpaper animado): cosmos | classic
   cosmosOverlay: true, // app minimizado + wallpaper do Harle desligado: Cosmos por cima do fundo que já existe
@@ -874,6 +875,7 @@ function queueItemHtml(item, now, extra = "") {
 // (media, local… mudam o tempo todo); os setters deixam elas atualizarem.
 // ===================================================================
 const app = {
+  get renderCarousel() { return renderCarousel; },
   get arcItems() { return IS_OVERLAY ? deckArcItems : null; },
   get onArc() { return IS_OVERLAY ? deckOnArc : null; },
   get onArcRendered() { return IS_OVERLAY ? sendDeckHit : null; },
@@ -981,6 +983,8 @@ let carouselItems = [];
 
 
 function renderCarousel() {
+  document.body.classList.toggle("no-carousel", settings.carousel === false);
+  if (settings.carousel === false) return; // desligada: nem monta as capas
   const curKey = keyOf(media);
   const items = [];
   if (curKey) {
