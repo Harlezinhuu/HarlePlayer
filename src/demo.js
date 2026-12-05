@@ -112,6 +112,7 @@ export function createDemoApi() {
   let demoVol = 0.6;
   window.__partyDeliver = (b) => (listeners["party-msg"] || []).forEach((cb) => cb(b));
   window.__demoEmit = (ev, data) => (listeners[ev] || []).forEach((cb) => cb(data)); // simula eventos do Rust (ex.: Discord)
+  window.__demoListen = (ev, cb) => (listeners[ev] ||= []).push(cb); // testes: ouvir o que a página emite
   const demoApi = {
     demo: true,
     sampleTracks: TRACKS,

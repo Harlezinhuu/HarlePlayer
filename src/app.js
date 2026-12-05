@@ -222,6 +222,8 @@ function openInService(query, directLink) {
 const isOwnSession = (s) => /harle/i.test(s?.source || "");
 
 function control(action, positionMs) {
+  // camada da Cosmos (janela própria, sem player): quem toca é a janela principal
+  if (IS_OVERLAY && api.emit) return api.emit("hp-control", { action, positionMs });
   // Música tocando no player interno → controla ele; senão, o app de música do Windows.
   if (player?.active && (local || isOwnSession(media))) {
     if (action === "toggle") return player.toggle();
@@ -872,6 +874,10 @@ function queueItemHtml(item, now, extra = "") {
 // (media, local… mudam o tempo todo); os setters deixam elas atualizarem.
 // ===================================================================
 const app = {
+  get arcItems() { return IS_OVERLAY ? deckArcItems : null; },
+  get onArc() { return IS_OVERLAY ? deckOnArc : null; },
+  get onArcRendered() { return IS_OVERLAY ? sendDeckHit : null; },
+  get noSpectrum() { return IS_OVERLAY; },
   get cosmosOnDesktop() { return cosmosOnDesktop; },
   get setOverlay() { return setOverlay; },
   get publishNow() { return publishNow; },
@@ -1748,7 +1754,82 @@ const artistUi = initArtist(app);
 app.openArtist = (a) => artistUi.open(a);
 app.closeArtist = () => artistUi.close();
 // Estilos de HUD → features/hud.js
-const hudUi = initHud(app, initCosmos(app));
+const cosmosUi = initCosmos(app);
+const hudUi = initHud(app, cosmosUi);
+
+// ---------- camada da Cosmos: o disco vira menu (fila, playlists, recentes) ----------
+// Usa os mesmos comandos do painel rápido (Ctrl+Alt+H): a janela principal toca.
+const deck = { view: "fila", state: null, pl: null, off: 0 };
+function deckArcItems(now) {
+  const S = deck.state || { queue: [], playlists: [], recents: [] };
+  const N = 4;
+  const nav = (title, go, icon) => ({ title, nav: true, icon, go });
+  const page = (list, map) => {
+    const out = list.slice(deck.off, deck.off + N).map(map);
+    if (list.length > deck.off + N) out.push(nav("Mais", { more: true }, "⌄"));
+    return out;
+  };
+  if (deck.view === "playlists")
+    return [nav("Voltar", { view: "fila" }, "‹"), ...page(S.playlists, (p) => ({ title: p.name, artist: `${p.count} músicas`, cover: p.cover, go: { action: "launcher-playlist", id: p.id } }))];
+  if (deck.view === "recentes")
+    return [nav("Voltar", { view: "fila" }, "‹"), ...page(S.recents, (r) => ({ title: r.title, artist: r.artist, cover: r.cover, go: { action: "launcher-play-recent", key: r.key } }))];
+  if (deck.view === "pl" && deck.pl)
+    return [nav(deck.pl.name, { view: "playlists" }, "‹"), ...page(deck.pl.tracks.map((t, i) => ({ ...t, i })), (t) => ({ title: t.title, artist: t.artist, cover: t.cover, go: { action: "launcher-play-playlist", id: deck.pl.id, index: t.i } }))];
+  const items = [{ title: now.key ? now.title : "Nada tocando", artist: now.key ? now.artist : "", cover: now.cover, now: true }];
+  items.push(...S.queue.slice(0, 3).map((t, i) => ({ title: t.title, artist: t.artist, cover: t.cover, go: { action: "launcher-jump", index: i } })));
+  if (S.playlists.length) items.push(nav("Playlists", { view: "playlists" }, "☰"));
+  if (S.recents.length) items.push(nav("Recentes", { view: "recentes" }, "↺"));
+  return items;
+}
+function deckOnArc(it) {
+  const g = it?.go;
+  if (!g) return;
+  if (g.view) {
+    deck.view = g.view;
+    deck.off = 0;
+  } else if (g.more) deck.off += 4;
+  else {
+    api.emit?.("hp-control", g);
+    if (g.action === "launcher-playlist") return; // a lista chega pelo evento
+    deck.view = "fila";
+    deck.off = 0;
+  }
+  cosmosUi.refresh();
+}
+let deckHitT = 0;
+function sendDeckHit() {
+  clearTimeout(deckHitT);
+  // espera a animação do arco assentar e manda onde dá pra clicar
+  deckHitT = setTimeout(() => {
+    const rects = [...document.querySelectorAll("#cosArc li > *, #cosmos .cos-ctrl button, #cosDisc")].map((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.left - 6, r.top - 6, r.width + 12, r.height + 12];
+    }).filter((r) => r[2] > 12 && r[3] > 12);
+    api.invoke("cosmos_hit", { rects }).catch(() => {});
+  }, 350);
+}
+if (IS_OVERLAY) {
+  api.listen("hp-launcher-state", (s) => {
+    deck.state = s;
+    cosmosUi.refresh();
+  });
+  api.listen("hp-launcher-playlist", (p) => {
+    deck.pl = p;
+    deck.view = "pl";
+    deck.off = 0;
+    cosmosUi.refresh();
+  });
+  addEventListener("resize", sendDeckHit);
+  // abriu (ou voltou a aparecer): pede fila e playlists pra janela principal
+  const hello = () => api.emit?.("hp-control", { action: "launcher-hello" });
+  hello();
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    deck.view = "fila";
+    deck.off = 0;
+    hello();
+  });
+}
 app.applyHud = () => {
   hudUi.apply();
   renderMini();

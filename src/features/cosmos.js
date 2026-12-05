@@ -49,7 +49,8 @@ export function initCosmos(app) {
     if (on === v) return;
     on = v;
     root.hidden = !v;
-    api.invoke("visualizer_spectrum", { on: v }).catch(() => {});
+    // sem o planeta (camada por cima do wallpaper) ninguém precisa do espectro
+    if (!app.noSpectrum) api.invoke("visualizer_spectrum", { on: v }).catch(() => {});
     if (v) {
       resize();
       lineIdx = -2;
@@ -70,7 +71,12 @@ export function initCosmos(app) {
   addEventListener("resize", () => on && resize());
 
   // ---------- tocando agora + fila em arco ----------
-  function update({ key, title, artist, cover, playing, queue }) {
+  // `app.arcItems(agora)` pode trocar o que vai no arco (a camada por cima do
+  // wallpaper põe fila, playlists e recentes); `app.onArc(item)` recebe o clique.
+  let lastArgs = null, lastArc = [];
+  function update(args) {
+    lastArgs = args;
+    const { key, title, artist, cover, playing, queue } = args;
     if (!on) return;
     for (const id of ["#cosPlanet img", "#cosDisc img"]) {
       const img = root.querySelector(id);
@@ -81,15 +87,21 @@ export function initCosmos(app) {
     root.classList.toggle("is-playing", !!playing);
     $("#cosPlay").innerHTML = playing ? "❚❚" : "▶";
     // agora + até 4 próximas, num arco em volta do disco
-    const items = [{ title: key ? title : "Nada tocando", artist: key ? artist : "", cover, now: true }, ...(queue || []).slice(0, 4)];
+    const items = app.arcItems?.({ key, title, artist, cover }) || [{ title: key ? title : "Nada tocando", artist: key ? artist : "", cover, now: true }, ...(queue || []).slice(0, 4)];
+    lastArc = items;
     $("#cosArc").innerHTML = items
       .map(
-        (t, i) => `<li style="--i:${i}" ${t.now ? 'class="now"' : `data-up="${i - 1}"`}>
-          <span class="ca-cover">${t.cover ? `<img src="${esc(t.cover)}" alt="" loading="lazy" draggable="false">` : ""}</span>
-          <span class="ca-text">${t.now ? `<small>TOCANDO</small>` : ""}<b>${esc(t.title || "")}</b><em>${esc(t.artist || "")}</em></span>
+        (t, i) => `<li style="--i:${i}" data-k="${i}" class="${t.now ? "now" : ""}${t.nav ? " nav" : ""}" ${t.now || t.nav ? "" : `data-up="${i - 1}"`}>
+          <span class="ca-cover">${t.nav ? `<i>${esc(t.icon || "›")}</i>` : t.cover ? `<img src="${esc(t.cover)}" alt="" loading="lazy" draggable="false">` : ""}</span>
+          <span class="ca-text">${t.now ? `<small>TOCANDO</small>` : ""}<b>${esc(t.title || "")}</b>${t.artist ? `<em>${esc(t.artist)}</em>` : ""}</span>
         </li>`,
       )
       .join("");
+    app.onArcRendered?.();
+  }
+  /** Redesenha o arco com o último "tocando agora" (o menu mudou). */
+  function refresh() {
+    if (lastArgs) update(lastArgs);
   }
 
   // ---------- letra palavra por palavra ----------
@@ -191,7 +203,7 @@ export function initCosmos(app) {
   let cbShown = -1;
   function tick(pos, lyrics, key, beat) {
     if (!on) return;
-    draw(performance.now(), beat);
+    if (!app.noSpectrum) draw(performance.now(), beat);
     if (Math.abs(beat - cbShown) > 0.004) {
       cbShown = beat;
       root.style.setProperty("--cb", beat.toFixed(3));
@@ -203,6 +215,8 @@ export function initCosmos(app) {
   root.addEventListener("click", (e) => {
     const b = e.target.closest("[data-cc]");
     if (b) return app.control(b.dataset.cc);
+    const li = e.target.closest("#cosArc li[data-k]");
+    if (li && app.onArc) return app.onArc(lastArc[+li.dataset.k]);
     const up = e.target.closest("li[data-up]");
     if (up && app.player?.active) {
       const info = app.player.queue.info();
@@ -210,5 +224,5 @@ export function initCosmos(app) {
     }
   });
 
-  return { setOn, update, tick, get on() { return on; }, isWallpaper: IS_WALLPAPER };
+  return { setOn, update, refresh, tick, get on() { return on; }, isWallpaper: IS_WALLPAPER };
 }

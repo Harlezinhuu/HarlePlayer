@@ -31,9 +31,17 @@ body.bg-transparent { background: transparent; }
    (o wallpaper de verdade aparece por trás) */
 html:has(body.mode-overlay) { background: transparent; }
 body.mode-overlay #bg, body.mode-overlay #reactLayer, body.mode-overlay .cos-shade, body.mode-overlay #clock::before { display: none !important; }
-/* os ícones da área de trabalho ficam na esquerda: letra e disco vão um pouco pro lado */
+/* por cima do wallpaper: só o disco (menor, clicável) e a letra; sem o planeta.
+   Os ícones da área de trabalho ficam na esquerda: letra e disco vão um pouco pro lado */
+body.mode-overlay .cos-center { display: none; }
 body.mode-overlay #cosLyrics { left: max(4.5vw, 120px); }
-body.mode-overlay .cos-deck { left: 96px; }
+body.mode-overlay .cos-deck { left: 110px; --disc: min(18vh, 13vw); }
+/* disco menor: abre mais o leque pra os itens não encostarem */
+body.mode-overlay #cosArc li { transform: rotate(calc(-36deg + var(--i) * 15deg)); }
+body.mode-overlay .cos-ctrl { bottom: calc(var(--disc) * 1.3); left: calc(var(--disc) * 0.2); }
+#cosArc li.nav .ca-cover { display: grid; place-items: center; background: rgba(10, 10, 12, 0.55); border: 1px solid rgba(var(--cream), 0.35); }
+#cosArc li.nav .ca-cover i { font-style: normal; font-size: 15px; color: rgb(var(--cream)); }
+#cosArc li.nav b { font-size: 12px; letter-spacing: 0.04em; }
 button { font: inherit; color: inherit; cursor: pointer; }
 svg { display: block; }
 [hidden] { display: none !important; }

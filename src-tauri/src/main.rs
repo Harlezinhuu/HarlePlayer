@@ -66,6 +66,12 @@ async fn cosmos_overlay(app: AppHandle, on: bool) -> Result<(), String> {
     cosmos_layer::set(&app, on)
 }
 
+/// Onde estão o disco e as músicas do arco na camada (px da página): só ali o clique pega.
+#[tauri::command]
+fn cosmos_hit(rects: Vec<[f64; 4]>) {
+    cosmos_layer::set_hit(rects);
+}
+
 /// Grava a Cosmos pro Wallpaper Engine numa pasta em Documentos e abre a pasta.
 #[tauri::command]
 fn export_we_cosmos(app: AppHandle) -> Result<String, String> {
@@ -669,6 +675,7 @@ fn main() {
             desktop_state,
             windows_wallpaper,
             cosmos_overlay,
+            cosmos_hit,
             export_we_cosmos,
             visualizer_spectrum,
             launcher_toggle,
