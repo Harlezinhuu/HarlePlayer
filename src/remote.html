@@ -143,10 +143,18 @@
 
 <script>
   const $ = (s) => document.querySelector(s);
-  const K = new URLSearchParams(location.search).get("k");
+  // o código vem no "#k=…" do QR; fica só nesta aba e sai da barra de endereço
+  const K = (() => {
+    const fromLink = new URLSearchParams(location.hash.slice(1)).get("k");
+    try {
+      if (fromLink) sessionStorage.setItem("hp.k", fromLink);
+      if (location.hash || location.search) history.replaceState(null, "", "/");
+      return fromLink || sessionStorage.getItem("hp.k");
+    } catch { return fromLink; }
+  })();
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmt = (ms) => { const s = Math.max(0, Math.floor((ms || 0) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-  const api = (path, opts) => fetch(`${path}${path.includes("?") ? "&" : "?"}k=${encodeURIComponent(K)}`, opts).then((r) => {
+  const api = (path, opts = {}) => fetch(path, { ...opts, headers: { ...(opts.headers || {}), "X-HP-Key": K || "" } }).then((r) => {
     if (r.status === 403) { $("#gate").hidden = false; throw new Error("código"); }
     return r.json();
   });

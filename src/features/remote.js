@@ -97,7 +97,7 @@ export function initRemote(app) {
     if (on) {
       try {
         remoteInfo = await api.invoke("remote_start");
-        if (!remoteInfo) remoteInfo = { url: `${location.origin}/remote.html?k=demo`, demo: true };
+        if (!remoteInfo) remoteInfo = { url: `${location.origin}/remote.html#k=demo`, demo: true };
         remoteCoverSent = null;
         pushRemote(true);
         pushRemoteLyrics();
@@ -125,7 +125,7 @@ export function initRemote(app) {
       const c = $("#remoteQr");
       c.getContext("2d")?.clearRect(0, 0, c.width, c.height);
     }
-    $("#remoteUrl").textContent = remoteShown ? remoteInfo.url.replace(/\?k=.*/, "") : "Endereço oculto";
+    $("#remoteUrl").textContent = remoteShown ? remoteInfo.url.replace(/[#?]k=.*/, "") : "Endereço oculto";
   }
   let remoteShown = false, remoteHideTimer = 0;
   function showRemoteCode(on) {
