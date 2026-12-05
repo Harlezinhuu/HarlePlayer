@@ -269,12 +269,12 @@ mod imp {
                     }
                     was_silent = silent;
                     // só pras janelas que desenham o grave (não pro aviso/letra flutuante)
-                    for w in ["main", "wallpaper", "mini"] {
+                    for w in ["main", "wallpaper", "mini", "cosmos"] {
                         let _ = app.emit_to(w, "audio-level", [b, l]);
                     }
                     if spectrum_on() {
                         let sp = an.spectrum();
-                        for w in ["main", "wallpaper"] {
+                        for w in ["main", "wallpaper", "cosmos"] {
                             let _ = app.emit_to(w, "audio-spectrum", &sp);
                         }
                     }
@@ -283,7 +283,7 @@ mod imp {
             Ok(())
         })();
         let _ = client.Stop();
-        for w in ["main", "wallpaper", "mini"] {
+        for w in ["main", "wallpaper", "mini", "cosmos"] {
             let _ = app.emit_to(w, "audio-level", [0.0f32, 0.0f32]);
         }
         result

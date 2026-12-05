@@ -58,10 +58,16 @@ const api = T
 
 // A mesma página roda em duas janelas: o player ("main") e o wallpaper
 // atrás dos ícones ("wallpaper"). No navegador, use ?wallpaper pra ver o layout.
-const IS_WALLPAPER = T
+// A camada "cosmos" é um wallpaper transparente por cima do fundo (Wallpaper
+// Engine, Lively, Windows) que aparece com o app minimizado: conta como wallpaper.
+const IS_OVERLAY = T
+  ? T.window.getCurrentWindow().label === "cosmos"
+  : new URLSearchParams(location.search).has("overlay");
+const IS_WALLPAPER = IS_OVERLAY || (T
   ? T.window.getCurrentWindow().label === "wallpaper"
-  : new URLSearchParams(location.search).has("wallpaper");
+  : new URLSearchParams(location.search).has("wallpaper"));
 if (IS_WALLPAPER) document.body.classList.add("mode-wallpaper");
+if (IS_OVERLAY) document.body.classList.add("mode-overlay");
 
 // ===================================================================
 // Configurações (salvas no próprio app)
@@ -124,6 +130,7 @@ const DEFAULTS = {
   glass: "leve", // vidro dos painéis: leve | forte | off
   hud: "classic", // tela do app: classic | vinyl | studio | minimal | orbit | cosmos
   wallHud: "cosmos", // área de trabalho (wallpaper animado): cosmos | classic
+  cosmosOverlay: true, // app minimizado + wallpaper do Harle desligado: Cosmos por cima do fundo que já existe
   wallpaperMode: false, // wallpaper animado atrás dos ícones
   wallpaperId: "builtin:aurora",
   wallFit: "auto", // auto | cover | contain (inteiro, com as laterais desfocadas)
@@ -670,7 +677,8 @@ async function applyBackground() {
 
   // Na área de trabalho vale sempre o wallpaper escolhido;
   // no player vale a opção "Fundo do player".
-  let mode = IS_WALLPAPER ? "custom" : settings.bg;
+  // a camada da Cosmos não tem fundo: o wallpaper de verdade aparece por trás
+  let mode = IS_OVERLAY ? "transparent" : IS_WALLPAPER ? "custom" : settings.bg;
   let rec = null;
   if (mode === "custom") {
     const id = settings.wallpaperId || BUILTINS[0].id;
@@ -864,6 +872,8 @@ function queueItemHtml(item, now, extra = "") {
 // (media, local… mudam o tempo todo); os setters deixam elas atualizarem.
 // ===================================================================
 const app = {
+  get cosmosOnDesktop() { return cosmosOnDesktop; },
+  get setOverlay() { return setOverlay; },
   get publishNow() { return publishNow; },
   get sleepLabel() { return sleepLabel; },
   get cycleSleep() { return cycleSleep; },
@@ -873,6 +883,7 @@ const app = {
   get BUILTINS() { return BUILTINS; },
   get ICON() { return libraryUi.ICON; },
   get IS_WALLPAPER() { return IS_WALLPAPER; },
+  get IS_OVERLAY() { return IS_OVERLAY; },
   get NATIVE_SEARCH() { return NATIVE_SEARCH; },
   get PLAYABLE() { return PLAYABLE; },
   get SERVICES() { return SERVICES; },
@@ -1896,11 +1907,28 @@ function syncVisualizer() {
   const wallpaper = settings.wallpaperMode && settings.wallpaperVisualizer !== false;
   // com jogo em tela cheia ninguém está vendo: o analisador de áudio também para
   // wallpaper coberto por uma janela maximizada: ninguém vê o grave lá
-  const wallVisible = wallpaper && !(coveredNow && settings.coverPause !== false);
+  const wallVisible = (wallpaper || overlayOn) && !(coveredNow && settings.coverPause !== false);
   const need = !!(settings.visualizer && !paused && (mainVisible || miniOpen || wallVisible));
   if (need === vizOnNow) return;
   vizOnNow = need;
   api.invoke("set_visualizer", { on: need }).catch(() => {});
+}
+// ---------- Cosmos por cima da área de trabalho com o app minimizado ----------
+// Pra quem não usa o wallpaper do Harle (ex.: usa o Wallpaper Engine): uma camada
+// transparente, colada no fundo, só com a Cosmos. O fundo de verdade aparece por trás.
+let overlayOn = false;
+function overlayWanted() {
+  return settings.cosmosOverlay !== false && !settings.wallpaperMode && !!keyOf(media);
+}
+/** A Cosmos vai aparecer na área de trabalho ao minimizar (pelo wallpaper ou pela camada)? */
+function cosmosOnDesktop() {
+  return (settings.wallpaperMode && settings.wallHud !== "classic") || overlayWanted();
+}
+function setOverlay(on) {
+  if (on === overlayOn) return;
+  overlayOn = on;
+  api.invoke("cosmos_overlay", { on }).catch(() => { overlayOn = false; });
+  syncVisualizer();
 }
 if (!IS_WALLPAPER) {
   document.addEventListener("visibilitychange", () => {
@@ -1910,9 +1938,11 @@ if (!IS_WALLPAPER) {
   api.listen("main-minimized", () => {
     mainVisible = false;
     syncVisualizer();
+    if (overlayWanted()) setOverlay(true);
   });
   api.listen("main-restored", () => {
     mainVisible = true;
+    setOverlay(false);
     syncVisualizer();
   });
 }
@@ -2312,7 +2342,7 @@ if (!IS_WALLPAPER && !settings.wallOffered) {
     settings.wallOffered = true;
     if (otherWallNow) {
       saveSettings();
-      toast("Você usa o Wallpaper Engine: a Cosmos também existe como wallpaper dele (Configurações → Visual).", 8000);
+      toast("Você usa o Wallpaper Engine: com o app minimizado, a Cosmos aparece por cima dele (sem trocar o seu wallpaper).", 8000);
     } else if (!settings.wallpaperMode) {
       // quem nunca escolheu (Aurora é o padrão) e não usa o wallpaper como fundo do player
       if (settings.wallpaperId === "builtin:aurora" && settings.bg !== "custom") settings.wallpaperId = "builtin:windows";

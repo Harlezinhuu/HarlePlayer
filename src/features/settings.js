@@ -32,6 +32,7 @@ export function initSettings(app) {
       orbit: "Capa redonda no centro, anel que pulsa no grave e a música dando a volta como uma órbita.",
       cosmos: "A capa vira um planeta com o espectro do som em volta e a letra palavra por palavra. Com o fundo transparente e tela cheia, fica parecendo um widget na área de trabalho.",
     }[settings.hud || "classic"] || "";
+    $("#swCosmosOverlay").classList.toggle("on", settings.cosmosOverlay !== false);
     document.querySelectorAll("#segWallHud button").forEach((b) => b.classList.toggle("sel", b.dataset.v === (settings.wallHud === "classic" ? "classic" : "cosmos")));
     app.applyHud?.();
     document.querySelectorAll("#segClock button").forEach((b) => b.classList.toggle("sel", b.dataset.v === settings.clockStyle));
@@ -237,6 +238,12 @@ export function initSettings(app) {
     saveSettings();
     renderSettings();
   });
+  $("#swCosmosOverlay").addEventListener("click", () => {
+    settings.cosmosOverlay = settings.cosmosOverlay === false;
+    saveSettings();
+    renderSettings();
+    if (!settings.cosmosOverlay) app.setOverlay?.(false);
+  });
   $("#btnWeCosmos").addEventListener("click", async () => {
     try {
       await api.invoke("export_we_cosmos");
@@ -392,6 +399,8 @@ export function initSettings(app) {
   if (!IS_WALLPAPER) {
     api.listen("main-minimized", async () => {
       if (!settings.autoMini || miniAuto || $("#btnMini").classList.contains("on")) return;
+      // a Cosmos já mostra a música na área de trabalho: o mini ficaria repetido
+      if (app.cosmosOnDesktop?.()) return;
       if (!keyOf(app.media) || !app.media.playing) return;
       try {
         if (await api.invoke("set_mini", { open: true })) {

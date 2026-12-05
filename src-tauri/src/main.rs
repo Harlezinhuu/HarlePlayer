@@ -7,6 +7,7 @@ mod gamemode;
 mod ducking;
 mod hotkeys;
 mod launcher;
+mod cosmos_layer;
 mod media;
 mod mini;
 mod net;
@@ -56,6 +57,12 @@ async fn windows_wallpaper() -> Result<tauri::ipc::Response, String> {
         .await
         .map_err(|e| e.to_string())??;
     Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// Cosmos por cima da área de trabalho com o app minimizado (ver cosmos_layer.rs).
+#[tauri::command]
+fn cosmos_overlay(app: AppHandle, on: bool) -> Result<(), String> {
+    cosmos_layer::set(&app, on)
 }
 
 /// Grava a Cosmos pro Wallpaper Engine numa pasta em Documentos e abre a pasta.
@@ -660,6 +667,7 @@ fn main() {
             game_mode,
             desktop_state,
             windows_wallpaper,
+            cosmos_overlay,
             export_we_cosmos,
             visualizer_spectrum,
             launcher_toggle,

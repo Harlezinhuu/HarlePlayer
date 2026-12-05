@@ -27,6 +27,13 @@ html, body {
 }
 body { background: #070a14; border-radius: 0; }
 body.bg-transparent { background: transparent; }
+/* camada da Cosmos: só a Cosmos e o relógio, sem fundo nem sombra nas bordas
+   (o wallpaper de verdade aparece por trás) */
+html:has(body.mode-overlay) { background: transparent; }
+body.mode-overlay #bg, body.mode-overlay #reactLayer, body.mode-overlay .cos-shade, body.mode-overlay #clock::before { display: none !important; }
+/* os ícones da área de trabalho ficam na esquerda: letra e disco vão um pouco pro lado */
+body.mode-overlay #cosLyrics { left: max(4.5vw, 120px); }
+body.mode-overlay .cos-deck { left: 96px; }
 button { font: inherit; color: inherit; cursor: pointer; }
 svg { display: block; }
 [hidden] { display: none !important; }
