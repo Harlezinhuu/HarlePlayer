@@ -60,8 +60,9 @@ async fn windows_wallpaper() -> Result<tauri::ipc::Response, String> {
 }
 
 /// Cosmos por cima da área de trabalho com o app minimizado (ver cosmos_layer.rs).
+/// (async: no Windows, criar janela dentro de comando síncrono trava o app inteiro.)
 #[tauri::command]
-fn cosmos_overlay(app: AppHandle, on: bool) -> Result<(), String> {
+async fn cosmos_overlay(app: AppHandle, on: bool) -> Result<(), String> {
     cosmos_layer::set(&app, on)
 }
 
@@ -282,7 +283,7 @@ fn set_visualizer(app: AppHandle, on: bool) {
 
 /// Mostra/esconde o painel rápido (o mesmo do Ctrl+Alt+H).
 #[tauri::command]
-fn launcher_toggle(app: AppHandle) -> Result<(), String> {
+async fn launcher_toggle(app: AppHandle) -> Result<(), String> {
     launcher::toggle(&app)
 }
 
